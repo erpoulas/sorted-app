@@ -8,7 +8,13 @@ struct SortView: View {
     var body: some View {
         Group {
             if let problem = Classifier.problem {
-                ContentUnavailableView("AI isn't ready", systemImage: "sparkles", description: Text(problem))
+                ContentUnavailableView {
+                    Label("AI isn't ready", systemImage: "sparkles")
+                } description: {
+                    Text(problem)
+                } actions: {
+                    Button("Finish Without Sorting") { model.continueToNextStep() }
+                }
             } else if let progress = sort.progress {
                 VStack(spacing: 12) {
                     ProgressView(value: progress.fraction) { Text(progress.label) }.frame(maxWidth: 400)
@@ -30,12 +36,14 @@ struct SortView: View {
         return ContentUnavailableView {
             Label("Sort \(files.count.formatted()) loose files and folders", systemImage: "folder.badge.gearshape")
         } description: {
-            Text("Apple Intelligence reads each one on this Mac and suggests where it goes. Nothing moves until you press Apply. Folders move as one piece. Code repositories, game projects and video or 3D projects stay where they are.")
+            Text("Apple Intelligence reads each one on this Mac and suggests where it goes. Folders move as one piece. Code repositories, game projects and video or 3D projects stay where they are.")
         } actions: {
-            Button("Read Files") { sort.start(files, keepImages: model.hasLinkedProjects) }
+            Button("Suggest Folders") { sort.start(files, keepImages: model.hasLinkedProjects) }
                 .buttonStyle(.borderedProminent)
                 .disabled(files.isEmpty)
-            Button("Edit Classes…") { isEditingClasses = true }
+            Button("Edit My Classes…") { isEditingClasses = true }
+            Button("Back") { model.goBackToCleanUp() }
+            Button("Finish Without Sorting") { model.continueToNextStep() }
         }
     }
 
@@ -66,10 +74,10 @@ struct SortView: View {
             Divider()
             HStack {
                 let count = sort.included.count
-                Text("\(count.formatted()) items will move into \(model.folder?.lastPathComponent ?? "")/Sorted").font(.headline)
+                Text("\(count.formatted()) of \(sort.items.count.formatted()) items will move into \(model.folder?.lastPathComponent ?? "")/Sorted").font(.headline)
                 Spacer()
-                Button("Start Over") { sort.reset() }
-                Button("Apply") { Task { await model.applySort() } }
+                Button("Back") { sort.reset() }
+                Button("Move \(count.formatted()) Items") { Task { await model.applySort() } }
                     .buttonStyle(.borderedProminent)
                     .disabled(count == 0)
             }

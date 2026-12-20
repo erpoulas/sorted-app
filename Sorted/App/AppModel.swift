@@ -1,8 +1,12 @@
 import AppKit
 import Observation
 
+/// The state of the app: the chosen folder, the current step and what is ticked.
+
 @MainActor @Observable
 final class AppModel {
+    private(set) var step = WizardStep.chooseFolder
+    private(set) var summary = CleanupSummary()
     private(set) var folder: URL?
     private(set) var progress: ScanProgress?  // non-nil while busy
     private(set) var result: ScanResult? { didSet { if result == nil { sort.reset() } } }
@@ -22,13 +26,14 @@ final class AppModel {
 
     // MARK: Folder
 
-    func chooseFolder() {
+    /// False if the person cancelled.
+    func chooseFolder() -> Bool {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Choose"
         panel.message = "Choose the folder to clean up"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return false }
         do {
             let bookmark = try url.bookmarkData(options: .withSecurityScope)
             UserDefaults.standard.set(bookmark, forKey: Self.bookmarkKey)
@@ -36,6 +41,7 @@ final class AppModel {
             message = "Sorted can use this folder now, but won't remember it: \(error.localizedDescription)"
         }
         open(url)
+        return true
     }
 
     private func restoreFolder() {
@@ -50,21 +56,43 @@ final class AppModel {
         }
     }
 
-    private func open(_ url: URL) {
+    func open(_ url: URL) {
         folder?.stopAccessingSecurityScopedResource()
         _ = url.startAccessingSecurityScopedResource()
         folder = url
+        startOver()
+    }
+
+    // MARK: Steps
+
+    func startOver() {
         result = nil
         marked = []
+        summary = CleanupSummary()
+        step = .chooseFolder
+    }
+
+    /// Moves on without changing anything in this step.
+    func continueToNextStep() {
+        step = WizardStep(rawValue: step.rawValue + 1) ?? .done
+    }
+
+    func goBackToCleanUp() {
+        sort.reset()
+        step = .cleanUp
+    }
+
+    func showSortedFolder() {
+        guard let folder else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([folder.appending(path: "Sorted")])
     }
 
     // MARK: Scan
 
     func scan() async {
         guard let folder, !isBusy else { return }
+        startOver()
         progress = ScanProgress(label: "Starting…")
-        result = nil
-        marked = []
 
         let (updates, continuation) = AsyncStream.makeStream(
             of: ScanProgress.self, bufferingPolicy: .bufferingNewest(1))
@@ -84,6 +112,7 @@ final class AppModel {
                 marked.formUnion(group.files.filter { $0.id != group.keeper && isLoose($0, in: folder) }.map(\.id))
             }
             result = found
+            step = .cleanUp
         } catch is CancellationError {
         } catch {
             message = error.localizedDescription
@@ -118,7 +147,9 @@ final class AppModel {
             let outcome = try await Task.detached { try FileMover.move(moves, root: folder) }.value
             sort.remove(outcome.done)
             removeFromResult(outcome.done)
-            message = report("Moved \(outcome.done.count.formatted()) items into the Sorted folder.", outcome.problems)
+            summary.movedCount += outcome.done.count
+            message = problemReport(outcome.problems)
+            step = .done
         } catch {
             message = "Nothing was changed. \(error.localizedDescription)"
         }
@@ -174,8 +205,11 @@ final class AppModel {
             let outcome = try await Task.detached { [keepers] in
                 try FileMover.trash(items, keepers: keepers, root: folder)
             }.value
+            summary.trashedCount += outcome.done.count
+            summary.trashedBytes += items.filter { outcome.done.contains($0.id) }.reduce(0) { $0 + $1.size }
             removeFromResult(outcome.done)
-            message = report("Moved \(outcome.done.count.formatted()) items to the Trash.", outcome.problems)
+            message = problemReport(outcome.problems)
+            step = .sort
         } catch {
             message = "Nothing was changed. \(error.localizedDescription)"
         }
@@ -194,9 +228,9 @@ final class AppModel {
         progress = ScanProgress(label: "Restoring files…")
         do {
             let outcome = try await Task.detached { try work() }.value
-            result = nil  // out of date now, so ask for a new scan
-            marked = []
-            message = report("Restored \(outcome.done.count.formatted()) items.", outcome.problems)
+            startOver()  // the scan is out of date now
+            message = ["Put back \(outcome.done.count.formatted()) items.", problemReport(outcome.problems)]
+                .compactMap { $0 }.joined(separator: "\n\n")
         } catch {
             message = error.localizedDescription
         }
@@ -225,9 +259,10 @@ final class AppModel {
         result = updated
     }
 
-    private func report(_ summary: String, _ problems: [String]) -> String {
-        guard !problems.isEmpty else { return summary }
+    /// Nil if everything went well.
+    private func problemReport(_ problems: [String]) -> String? {
+        guard !problems.isEmpty else { return nil }
         let more = problems.count > 8 ? ["…and \(problems.count - 8) more"] : []
-        return ([summary, "", "Needs attention:"] + problems.prefix(8) + more).joined(separator: "\n")
+        return (["Needs attention:"] + problems.prefix(8) + more).joined(separator: "\n")
     }
 }

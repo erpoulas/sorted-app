@@ -1,22 +1,24 @@
 import SwiftUI
 
+/// The window: the steps at the top, and the current step below them.
 struct MainView: View {
     @Bindable var model: AppModel
     @State private var isRestoring = false
 
     var body: some View {
-        content
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 0) {
+            StepBar(current: model.step)
+            Divider()
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
         .navigationSubtitle(model.folder?.path ?? "No folder chosen")
         .toolbar {
-            Button("Choose Folder…", systemImage: "folder") { model.chooseFolder() }
-                .disabled(model.isBusy)
-            Button("Undo Last Apply", systemImage: "arrow.uturn.backward") { Task { await model.undo() } }
+            Button("Start Over", systemImage: "arrow.counterclockwise") { model.startOver() }
+                .disabled(model.isBusy || model.step == .chooseFolder)
+                .help("Go back to choosing a folder")
+            Button("Put Files Back…", systemImage: "clock.arrow.circlepath") { isRestoring = true }
                 .disabled(model.isBusy || !model.canUndo)
-            Button("Restore…", systemImage: "clock.arrow.circlepath") { isRestoring = true }
-                .disabled(model.isBusy || !model.canUndo)
-            Button("Scan", systemImage: "magnifyingglass") { Task { await model.scan() } }
-                .disabled(model.isBusy || model.folder == nil)
+                .help("Undo all or part of an earlier cleanup")
         }
         .labelStyle(.titleAndIcon)
         .sheet(isPresented: $isRestoring) { RestoreView(model: model) }
@@ -35,26 +37,12 @@ struct MainView: View {
                 if model.isScanning { Button("Cancel") { model.cancelScan() } }
             }
             .padding()
-        } else if let result = model.result {
-            TabView {
-                Tab("Clean", systemImage: "trash") { CleanView(model: model, result: result) }
-                Tab("Sort", systemImage: "folder.badge.gearshape") { SortView(model: model, sort: model.sort) }
-            }
-        } else if model.folder == nil {
-            ContentUnavailableView {
-                Label("Choose a folder to clean up", systemImage: "folder")
-            } description: {
-                Text("Nothing changes until you review the results and press Apply.")
-            } actions: {
-                Button("Choose Folder…") { model.chooseFolder() }
-            }
         } else {
-            ContentUnavailableView {
-                Label("Ready to scan", systemImage: "magnifyingglass")
-            } description: {
-                Text("Scanning only reads your files.")
-            } actions: {
-                Button("Scan") { Task { await model.scan() } }
+            switch model.step {
+            case .chooseFolder: ChooseFolderView(model: model)
+            case .cleanUp: if let result = model.result { CleanView(model: model, result: result) }
+            case .sort: SortView(model: model, sort: model.sort)
+            case .done: DoneView(model: model)
             }
         }
     }

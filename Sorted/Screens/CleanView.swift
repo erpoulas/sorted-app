@@ -10,7 +10,7 @@ struct CleanView: View {
         VStack(spacing: 0) {
             list
             Divider()
-            ApplyBar(model: model, items: model.cleanSelection)
+            CleanUpBar(model: model, items: model.cleanSelection)
         }
         .quickLookPreview($preview, in: model.bigFiles.map(\.url))
     }
@@ -101,7 +101,7 @@ struct DuplicateRows: View {
     }
 }
 
-/// A ticked row goes to the Trash on Apply.
+/// A ticked row goes to the Trash when the button at the bottom is pressed.
 struct FileRow: View {
     let model: AppModel
     let file: FileItem
@@ -134,7 +134,8 @@ struct FileRow: View {
     }
 }
 
-struct ApplyBar: View {
+/// The bottom of the Clean up step: throw away what is ticked, or move on.
+struct CleanUpBar: View {
     let model: AppModel
     let items: [FileItem]
 
@@ -144,14 +145,18 @@ struct ApplyBar: View {
             VStack(alignment: .leading) {
                 Text("\(items.count.formatted()) items selected, \(bytes.formatted(.byteCount(style: .file))) to free up")
                     .font(.headline)
-                Text("Items go to the Trash. The space is freed when you empty it.")
+                Text("Items go to the Trash, so you can still get them back.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Apply") { Task { await model.apply(items) } }
-                .buttonStyle(.borderedProminent)
-                .disabled(items.isEmpty)
+            if items.isEmpty {
+                Button("Next: Sort") { model.continueToNextStep() }.buttonStyle(.borderedProminent)
+            } else {
+                Button("Skip") { model.continueToNextStep() }
+                Button("Move \(items.count.formatted()) to Trash") { Task { await model.apply(items) } }
+                    .buttonStyle(.borderedProminent)
+            }
         }
         .padding()
     }
