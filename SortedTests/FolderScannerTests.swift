@@ -25,6 +25,14 @@ struct FolderScannerTests {
         #expect(groups[0].keeperReason == "Has the original name")
     }
 
+    @Test func aCameraNameStillCountsAsTheOriginal() throws {
+        try folder.add("IMG_2093.jpg", "beach")
+        try folder.add("IMG_2093 (1).jpg", "beach")
+        let group = try #require(try folder.scan().duplicates.first)
+        #expect(group.keeper.hasSuffix("/IMG_2093.jpg"))
+        #expect(group.keeperReason == "Has the original name")
+    }
+
     @Test func aFiledCopyBeatsOneInDownloads() throws {
         try folder.add("Downloads/essay.txt", "same words")
         try folder.add("School/essay.txt", "same words")

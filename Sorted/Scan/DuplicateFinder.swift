@@ -64,7 +64,7 @@ enum DuplicateFinder {
         if !isInDownloads(keeper, root: root), others.allSatisfy({ isInDownloads($0, root: root) }) {
             return "Already filed outside Downloads"
         }
-        if !isGeneric(keeper), others.allSatisfy(isGeneric) { return "Has the original name" }
+        if !isGeneric(keeper) && others.allSatisfy(isGeneric) || !isNamedAsCopy(keeper) && others.allSatisfy(isNamedAsCopy) { return "Has the original name" }
         return "Easiest one to find"
     }
 
@@ -84,13 +84,21 @@ enum DuplicateFinder {
     }
 
     private static func isGeneric(_ url: URL) -> Bool {
-        let name = url.deletingPathExtension().lastPathComponent
-        let patterns = [
-            #"(^|[ _-])copy( ?\(?\d+\)?)?$"#,  // "Report - Copy (2)"
-            #"\(\d+\)$"#,  // "Report (1)"
+        isNamedAsCopy(url) || hasName(url, matching: [
             #"^(untitled|unnamed|new|document|doc|image|img|dsc|scan|download|file|temp|tmp)[ _-]?\d*$"#,
             #"^[\d _-]+$"#,
-        ]
+        ])
+    }
+
+    private static func isNamedAsCopy(_ url: URL) -> Bool {
+        hasName(url, matching: [
+            #"(^|[ _-])copy( ?\(?\d+\)?)?$"#,  // "Report - Copy (2)"
+            #"\(\d+\)$"#,  // "Report (1)"
+        ])
+    }
+
+    private static func hasName(_ url: URL, matching patterns: [String]) -> Bool {
+        let name = url.deletingPathExtension().lastPathComponent
         return patterns.contains { name.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }
     }
 }

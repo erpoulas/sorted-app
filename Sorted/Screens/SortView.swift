@@ -57,15 +57,15 @@ struct SortView: View {
     }
 
     private var studentSwitch: some View {
-        HStack {
+        VStack(spacing: 8) {
             Toggle("I'm a student, sort school files by class", isOn: $isStudent)
                 .toggleStyle(.switch)
+                .fixedSize()
                 .onChange(of: isStudent) {
                     if isStudent && !Courses.isEdited { isEditingClasses = true }
                 }
             if isStudent { Button("Edit My Classes…") { isEditingClasses = true } }
         }
-        .frame(minHeight: 28)
     }
 
     private var review: some View {
