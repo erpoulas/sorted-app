@@ -14,6 +14,8 @@ Most AI tools that could help want you to upload your files first. Those files c
 
 I got a new laptop and had to go through all my old files. There were so many copies, and names that told me nothing, that I built an app to help me sort through them.
 
+The privacy behind Apple Intelligence is what made me excited to build it. The AI runs right on the Mac and your data is stored privately there, so this is an AI app I could trust with my own files.
+
 ## How it works
 
 1. **Choose a folder.** Pick one, drag one in, or try the practice folder that comes with the app.
