@@ -37,21 +37,36 @@ struct FilePreviewPane: View {
     }
 }
 
-/// Where the file is, as "Downloads > School > Notes".
+/// Where the file is, as "Downloads > School > Notes". Clicking a folder opens it in Finder.
 private struct FolderTrail: View {
     let file: URL
     let root: URL?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("In this folder").font(.caption).foregroundStyle(.secondary)
-            Label(FolderPath.names(to: file, root: root).dropLast().joined(separator: " › "), systemImage: "folder.fill")
+            Text("In this folder. Click one to open it.").font(.caption).foregroundStyle(.secondary)
+            Label { Text(trail).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "folder.fill") }
                 .fontWeight(.medium)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .help(file.deletingLastPathComponent().path)
+        .environment(\.openURL, OpenURLAction { folder in
+            NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: folder.path)
+            return .handled
+        })
+    }
+
+    /// One piece of text with a link for each folder, so a long path can wrap onto more lines.
+    private var trail: AttributedString {
+        var trail = AttributedString()
+        for folder in FolderPath.folders(to: file, root: root) {
+            if !trail.characters.isEmpty { trail += AttributedString(" › ") }
+            var name = AttributedString(folder.lastPathComponent)
+            name.link = folder
+            trail += name
+        }
+        return trail
     }
 }
 
