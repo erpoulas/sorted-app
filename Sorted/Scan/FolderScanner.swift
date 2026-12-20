@@ -9,12 +9,16 @@ enum FolderScanner {
         result.files.sort { $0.size > $1.size }
         progress(ScanProgress(label: "Looking at folders…"))
         result.folders = try MovableFolders.find(root: root)
-        let folders = Dictionary((result.folders + result.codeFolders).map { ($0.id, $0) }) { first, _ in first }
-        result.duplicateFolders = try DuplicateFolderFinder.find(among: Array(folders.values), root: root)
-        let extraFolders = Set(DuplicateFolderFinder.extraCopies(in: result.duplicateFolders).map(\.id))
-        progress(ScanProgress(label: "Comparing code folders…"))
-        result.similarFolders = try SimilarFolderFinder.find(among: result.codeFolders.filter { !extraFolders.contains($0.id) })
+        progress(ScanProgress(label: "Comparing folders…"))
+        let folders = ComparableFolders.find(in: result, root: root)
+        result.duplicateFolders = try DuplicateFolderFinder.find(among: folders, root: root)
+        let extraFolders = DuplicateFolderFinder.extraCopies(in: result.duplicateFolders).map { $0.id + "/" }
+        result.similarFolders = try SimilarFolderFinder.find(among: folders.filter { folder in
+            !extraFolders.contains { (folder.folder.id + "/").hasPrefix($0) }
+        })
         try DuplicateFinder.findDuplicates(in: &result, root: root, progress: progress)
+        // Copies that are explained by two similar folders would only be noise one by one.
+        result.duplicates.removeAll { group in result.similarFolders.contains { $0.covers(group.files) } }
         result.installers = InstallerFinder.find(among: result.files, apps: installedApps)
         result.versions = VersionFinder.find(among: result.files, duplicates: result.duplicates)
         return result
@@ -62,9 +66,12 @@ enum FolderScanner {
                     continue
                 } else if values.isPackage == true {
                     result.skippedFolders.append(url.path)
+                    result.notCompared.append(url)
                 } else if isFolder {
                     pending.append(url)
-                } else if !isCloudOnly(url) {
+                } else if isCloudOnly(url) {
+                    result.notCompared.append(url)
+                } else {
                     result.files.append(item(url, values, isFolder: false))
                 }
             }

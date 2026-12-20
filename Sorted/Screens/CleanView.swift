@@ -113,18 +113,18 @@ struct CleanView: View {
         Section {
             ForEach(model.similarFolders) { group in
                 FileGroupRows(model: model, title: "\(group.files.count) folders that are almost the same", files: group.files) { folder in
-                    group.comparison(for: folder).map(differences) ?? "Changed most recently"
+                    group.comparison(for: folder).map(differences)
                 }
             }
         } header: {
-            header("Similar code folders", about: "Click a folder to see what's different in it. You choose which ones to trash.")
+            header("Similar folders", about: "Click a folder to see what's different in it. You choose which ones to trash.")
         }
     }
 
     private func differences(_ comparison: FolderComparison) -> String {
-        if comparison.changed.isEmpty && comparison.onlyHere.isEmpty { return "Everything in it is also in the newest folder" }
+        if comparison.changed.isEmpty && comparison.onlyHere.isEmpty { return "Everything in it is also in \(comparison.firstName)" }
         let parts = [(comparison.same.count, "the same"), (comparison.changed.count, "changed"), (comparison.onlyHere.count, "only in here")]
-        return "Files: " + parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
+        return "Compared with \(comparison.firstName): " + parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
     }
 
     private func lastChanged(_ file: FileItem) -> String? {

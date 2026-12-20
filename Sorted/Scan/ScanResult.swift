@@ -40,6 +40,7 @@ struct ScanResult: Sendable {
     var junk: [FileItem] = []
     var folders: [FileItem] = []  // safe to move as one piece
     var skippedFolders: [String] = []  // packages and unreadable folders
+    var notCompared: [URL] = []  // app packages, and files that are only in iCloud
     var unreadableFiles = 0
 }
 

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What is inside a folder, drawn as a tree. If it is like a newer folder, the differences come first.
+/// What is inside a folder, drawn as a tree. If it is like another folder, the differences come first.
 struct FolderPreview: View {
     let folder: URL
     let comparison: FolderComparison?
@@ -11,7 +11,7 @@ struct FolderPreview: View {
             if let comparison {
                 tree("Only in this folder", comparison.onlyHere, .orange)
                 tree("Changed", comparison.changed, .blue)
-                tree("Only in the newest folder", comparison.onlyInNewest, .secondary)
+                tree("Only in \(comparison.firstName)", comparison.onlyInFirst, .secondary)
                 tree("The same in both", comparison.same, .secondary)
                 Text("Hidden files, like Git history, and downloaded packages weren't compared.")
                     .font(.caption).foregroundStyle(.secondary)

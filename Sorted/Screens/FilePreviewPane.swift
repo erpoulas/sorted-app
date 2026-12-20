@@ -6,7 +6,7 @@ import SwiftUI
 struct FilePreviewPane: View {
     let file: FileItem?
     let root: URL?
-    var comparison: FolderComparison?  // only for a folder that is like a newer one
+    var comparison: FolderComparison?  // only for a folder that is like another one
 
     var body: some View {
         if let file {

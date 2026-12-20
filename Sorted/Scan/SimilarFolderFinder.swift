@@ -1,82 +1,158 @@
 import Foundation
 
-/// What is different in a folder, next to the newest folder like it.
+/// What is different in a folder, next to the first one in its group.
 struct FolderComparison: Sendable {
+    let firstName: String
     var same: [String] = []
     var changed: [String] = []  // in both folders, but not the same inside
     var onlyHere: [String] = []  // gone for good if this folder goes
-    var onlyInNewest: [String] = []
+    var onlyInFirst: [String] = []
 }
 
-/// Code folders that look like versions of the same project. Newest first.
+/// Folders that look like versions of the same thing. The one with the newest file is first.
 struct SimilarFolderGroup: Identifiable, Sendable {
     var files: [FileItem]
-    var comparisons: [FileItem.ID: FolderComparison]  // every folder except the newest
+    var comparisons: [FileItem.ID: FolderComparison]  // every folder except the first
     var id: String { files.first?.id ?? "" }
 
     func comparison(for folder: FileItem) -> FolderComparison? { comparisons[folder.id] }
+
+    /// True if each of these copies is in a different folder of this group, so the folders already cover them.
+    func covers(_ copies: [FileItem]) -> Bool {
+        let holders = copies.map { copy in files.firstIndex { copy.id.hasPrefix($0.id + "/") } }
+        return !holders.contains(nil) && Set(holders).count == copies.count
+    }
 }
 
-/// Finds code folders that are nearly the same. They are never marked Trash automatically, because the
+/// Finds folders that are nearly the same. They are never marked Trash automatically, because the
 /// differences may be someone's work.
 enum SimilarFolderFinder {
-    static func find(among folders: [FileItem]) throws -> [SimilarFolderGroup] {
-        let projects = folders.map(ProjectFiles.init).filter { $0.sizes.count > 1 }
-            .sorted { ($0.lastChanged, $1.folder.id) > ($1.lastChanged, $0.folder.id) }
-        let sharedSizes = sizesInSeveralFolders(projects)
-        var remaining = try projects.map { (folder: $0.folder, files: try $0.fingerprints(sharedSizes: sharedSizes)) }
+    private struct Project {
+        let folder: FileItem
+        let contents: [String: String]  // what is in each file, as a code that is equal for equal files
+    }
+
+    static func find(among folders: [ProjectFiles]) throws -> [SimilarFolderGroup] {
+        let newestFirst = folders.filter { $0.entries.count > 1 }.sorted { ($0.lastChanged, $1.folder.id) > ($1.lastChanged, $0.folder.id) }
+        let projects = try readContents(of: newestFirst)
+        // Only folders that share a file are compared, so a big disk doesn't mean comparing everything with everything.
+        var holders: [String: [Int]] = [:]
+        for (index, project) in projects.enumerated() {
+            for content in Set(project.contents.values) { holders[content, default: []].append(index) }
+        }
+        var used: Set<Int> = []
         var groups: [SimilarFolderGroup] = []
-        while !remaining.isEmpty {
+        for (index, first) in projects.enumerated() where !used.contains(index) {
             try Task.checkCancellation()
-            let newest = remaining.removeFirst()
-            var group = SimilarFolderGroup(files: [newest.folder], comparisons: [:])
-            remaining.removeAll { other in
-                let comparison = compare(other.files, withNewest: newest.files)
-                guard isSimilar(comparison, haveSameName: haveSameName(newest.folder, other.folder)) else { return false }
-                group.files.append(other.folder)
-                group.comparisons[other.folder.id] = comparison
-                return true
+            let neighbours = Set(first.contents.values.flatMap { holders[$0] ?? [] }).subtracting(used).filter { $0 > index }
+            var group = SimilarFolderGroup(files: [first.folder], comparisons: [:])
+            for other in neighbours.sorted() {
+                let project = projects[other]
+                guard !group.files.contains(where: { isOneInsideTheOther($0, project.folder) }) else { continue }
+                let comparison = compare(project.contents, with: first)
+                guard isSimilar(comparison, project, first) else { continue }
+                group.files.append(project.folder)
+                group.comparisons[project.folder.id] = comparison
+                used.insert(other)
             }
             if group.files.count > 1 { groups.append(group) }
         }
-        return groups.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
+        return outermost(groups).sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
     }
 
-    private static func sizesInSeveralFolders(_ projects: [ProjectFiles]) -> Set<Int> {
-        var folderCounts: [Int: Int] = [:]
-        for project in projects {
-            for size in Set(project.sizes.values) { folderCounts[size, default: 0] += 1 }
+    // MARK: Reading
+
+    /// Only files that share their size with another file are read, because the rest can't have a match.
+    private static func readContents(of folders: [ProjectFiles]) throws -> [Project] {
+        var pathsBySize: [Int64: Set<String>] = [:]
+        for entry in folders.flatMap(\.entries.values) {
+            if let size = entry.size { pathsBySize[size, default: []].insert(entry.url.path) }
         }
-        return Set(folderCounts.filter { $0.value > 1 }.keys)
+        var known: [String: String] = [:]  // a file counts for every folder around it, but is read once
+        return try folders.map { folder in
+            Project(folder: folder.folder, contents: try folder.entries.mapValues { entry in
+                try Task.checkCancellation()
+                let path = entry.url.path
+                if let content = known[path] { return content }
+                let hasMatch = entry.size.map { pathsBySize[$0, default: []].count > 1 } ?? false
+                let content = (hasMatch ? try? DuplicateFinder.sha256(of: entry.url) : nil) ?? "no match: \(path)"
+                known[path] = content
+                return content
+            })
+        }
     }
 
-    private static func compare(_ files: [String: String], withNewest newest: [String: String]) -> FolderComparison {
-        let contents = Set(files.values), newestContents = Set(newest.values)
-        var comparison = FolderComparison()
+    // MARK: Comparing
+
+    private static func compare(_ files: [String: String], with first: Project) -> FolderComparison {
+        let contents = Set(files.values), firstContents = Set(first.contents.values)
+        var comparison = FolderComparison(firstName: first.folder.url.lastPathComponent)
         for (path, content) in files.sorted(by: { $0.key < $1.key }) {
-            if newestContents.contains(content) {
+            if firstContents.contains(content) {
                 comparison.same.append(path)  // also if it was moved or renamed
-            } else if newest[path] != nil {
+            } else if first.contents[path] != nil {
                 comparison.changed.append(path)
             } else {
                 comparison.onlyHere.append(path)
             }
         }
-        comparison.onlyInNewest = newest.filter { files[$0.key] == nil && !contents.contains($0.value) }.map(\.key).sorted()
+        comparison.onlyInFirst = first.contents.filter { files[$0.key] == nil && !contents.contains($0.value) }.map(\.key).sorted()
+        pairUpRenamedFiles(in: &comparison)
         return comparison
     }
 
+    /// "Homework_6_Lastname.ipynb" and "Homework_6_Lee.ipynb" are one file that was renamed and filled in.
+    private static func pairUpRenamedFiles(in comparison: inout FolderComparison) {
+        for path in comparison.onlyHere {
+            let matches = comparison.onlyInFirst.filter { areNamedAlike(path, $0) }
+            guard matches.count == 1, comparison.onlyHere.filter({ areNamedAlike($0, matches[0]) }).count == 1 else { continue }
+            comparison.onlyHere.removeAll { $0 == path }
+            comparison.onlyInFirst.removeAll { $0 == matches[0] }
+            comparison.changed.append(path)
+        }
+    }
+
+    /// The same type, and names that start the same for at least five letters.
+    private static func areNamedAlike(_ first: String, _ second: String) -> Bool {
+        let (first, second) = (URL(fileURLWithPath: first.lowercased()), URL(fileURLWithPath: second.lowercased()))
+        return first.pathExtension == second.pathExtension
+            && first.lastPathComponent.commonPrefix(with: second.lastPathComponent).count >= 5
+    }
+
+    // MARK: Deciding
+
     /// How much of the smaller folder is also in the other one. A changed file counts for half.
     /// Folders named like versions of each other, such as "maze" and "maze copy", need less proof.
-    private static func isSimilar(_ comparison: FolderComparison, haveSameName: Bool) -> Bool {
-        guard !comparison.same.isEmpty else { return false }
+    private static func isSimilar(_ comparison: FolderComparison, _ one: Project, _ other: Project) -> Bool {
+        let (smaller, bigger) = one.contents.count < other.contents.count ? (one, other) : (other, one)
+        guard !comparison.same.isEmpty, bigger.contents.count <= smaller.contents.count * 5,
+            !hasMatchesInOneSubfolder(of: bigger, smaller) else { return false }
         let shared = comparison.same.count + comparison.changed.count
-        let smallerCount = shared + min(comparison.onlyHere.count, comparison.onlyInNewest.count)
+        let smallerCount = shared + min(comparison.onlyHere.count, comparison.onlyInFirst.count)
         let score = (Double(comparison.same.count) + Double(comparison.changed.count) / 2) / Double(smallerCount)
-        return score >= (haveSameName ? 0.35 : 0.65)
+        return score >= (haveSameName(one.folder, other.folder) ? 0.35 : 0.65)
+    }
+
+    /// Then it's that subfolder that looks like the smaller one, not the whole folder: "hw1" isn't like "AI" just
+    /// because "AI" has its own "hw1".
+    private static func hasMatchesInOneSubfolder(of bigger: Project, _ smaller: Project) -> Bool {
+        let wanted = Set(smaller.contents.values)
+        let matches = bigger.contents.filter { wanted.contains($0.value) }.map { $0.key.split(separator: "/") }
+        guard let subfolder = matches.first?.first, matches.allSatisfy({ $0.count > 1 && $0[0] == subfolder }) else { return false }
+        // Unless the smaller folder keeps them in the same subfolder.
+        return !smaller.contents.keys.contains { $0.hasPrefix(subfolder + "/") }
     }
 
     private static func haveSameName(_ first: FileItem, _ second: FileItem) -> Bool {
         VersionFinder.documentName(first.url).lowercased() == VersionFinder.documentName(second.url).lowercased()
+    }
+
+    private static func isOneInsideTheOther(_ first: FileItem, _ second: FileItem) -> Bool {
+        first.id.hasPrefix(second.id + "/") || second.id.hasPrefix(first.id + "/")
+    }
+
+    /// If "School" and "Backup" are similar, the similar folders inside them don't need mentioning too.
+    private static func outermost(_ groups: [SimilarFolderGroup]) -> [SimilarFolderGroup] {
+        groups.filter { group in !groups.contains { $0.id != group.id && $0.covers(group.files) } }
     }
 }
