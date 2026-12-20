@@ -6,8 +6,15 @@ enum FolderNames {
 
     /// At most two levels, and never anything that could lead outside the Sorted folder.
     static func cleanPath(_ parts: [String?]) -> String {
-        let parts = parts.compactMap { $0 }.map(cleanName).filter { !$0.isEmpty && !["none", "nil", "null", "n/a"].contains($0.lowercased()) }
-        return parts.isEmpty ? unsorted : parts.prefix(2).joined(separator: "/")
+        let names = parts.compactMap { $0 }.filter { !isNoAnswer($0) }.map(cleanName).filter { !$0.isEmpty }
+        guard let folder = names.first else { return unsorted }
+        guard names.count > 1, names[1].lowercased() != folder.lowercased() else { return folder }
+        return "\(folder)/\(names[1])"
+    }
+
+    /// The model sometimes writes one of these instead of leaving an answer out.
+    private static func isNoAnswer(_ answer: String) -> Bool {
+        ["none", "nil", "null", "n/a"].contains(answer.lowercased())
     }
 
     static func cleanName(_ name: String) -> String {

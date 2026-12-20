@@ -49,7 +49,7 @@ enum FolderPlanner {
             folders, with short names in Title Case. Don't make a subfolder for just one or two files.
             """)
         do {
-            let plan = try await session.respond(to: list, generating: FolderPlan.self).content
+            let plan = try await session.respond(to: list, generating: FolderPlan.self, options: GenerationOptions(sampling: .greedy)).content
             var result: [Topic: String] = [:]
             for entry in plan.entries where topics.indices.contains(entry.number - 1) {
                 result[topics[entry.number - 1]] = FolderNames.cleanPath([entry.folder, entry.subfolder])
