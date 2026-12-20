@@ -163,6 +163,7 @@ final class AppModel {
 
     var duplicates: [DuplicateGroup] { result?.duplicates ?? [] }
     var duplicateFolders: [DuplicateGroup] { result?.duplicateFolders ?? [] }
+    var similarFolders: [SimilarFolderGroup] { result?.similarFolders ?? [] }
     var installers: [Installer] { result?.installers ?? [] }
     var versions: [VersionGroup] { result?.versions ?? [] }
 
@@ -177,8 +178,8 @@ final class AppModel {
     var hasLinkedProjects: Bool { (result?.files ?? []).contains(where: \.linksToNearbyFiles) }
 
     /// Ticked items that the Clean tab shows. Apply never trashes anything that isn't listed there.
-    var cleanSelection: [FileItem] { 
-        selected((duplicateFolders + duplicates).flatMap(\.files) + versions.flatMap(\.files)
+    var cleanSelection: [FileItem] {
+        selected((duplicateFolders + duplicates).flatMap(\.files) + similarFolders.flatMap(\.files) + versions.flatMap(\.files)
             + installers.map(\.file) + (result?.junk ?? []) + bigFiles)
     }
 
@@ -244,7 +245,8 @@ final class AppModel {
     private func removeFromResult(_ ids: Set<FileItem.ID>) {
         guard var updated = result else { return }
         // Files inside a folder that moved are gone from their old place too.
-        let movedFolders = (updated.folders + updated.duplicateFolders.flatMap(\.files)).filter { ids.contains($0.id) }.map { $0.id + "/" }
+        let movedFolders = (updated.folders + updated.duplicateFolders.flatMap(\.files) + updated.similarFolders.flatMap(\.files))
+            .filter { ids.contains($0.id) }.map { $0.id + "/" }
         func isGone(_ file: FileItem) -> Bool {
             ids.contains(file.id) || movedFolders.contains { file.id.hasPrefix($0) }
         }
@@ -257,6 +259,13 @@ final class AppModel {
         updated.versions = updated.versions.compactMap { group in
             let left = group.files.filter { !isGone($0) }
             return left.count > 1 ? VersionGroup(name: group.name, files: left) : nil
+        }
+        updated.similarFolders = updated.similarFolders.compactMap { group in
+            var group = group
+            // The others were compared with the newest folder, so without it there is nothing left to say.
+            guard let newest = group.files.first, !isGone(newest) else { return nil }
+            group.files.removeAll(where: isGone)
+            return group.files.count > 1 ? group : nil
         }
         func stillDuplicated(_ group: DuplicateGroup) -> DuplicateGroup? {
             var group = group

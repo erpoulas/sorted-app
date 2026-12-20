@@ -33,6 +33,7 @@ struct ScanResult: Sendable {
     var files: [FileItem] = []  // everything except junk, largest first
     var duplicates: [DuplicateGroup] = []
     var duplicateFolders: [DuplicateGroup] = []
+    var similarFolders: [SimilarFolderGroup] = []
     var installers: [Installer] = []
     var versions: [VersionGroup] = []
     var codeFolders: [FileItem] = []  // left as they are inside

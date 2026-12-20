@@ -11,6 +11,9 @@ enum FolderScanner {
         result.folders = try MovableFolders.find(root: root)
         let folders = Dictionary((result.folders + result.codeFolders).map { ($0.id, $0) }) { first, _ in first }
         result.duplicateFolders = try DuplicateFolderFinder.find(among: Array(folders.values), root: root)
+        let extraFolders = Set(DuplicateFolderFinder.extraCopies(in: result.duplicateFolders).map(\.id))
+        progress(ScanProgress(label: "Comparing code folders…"))
+        result.similarFolders = try SimilarFolderFinder.find(among: result.codeFolders.filter { !extraFolders.contains($0.id) })
         try DuplicateFinder.findDuplicates(in: &result, root: root, progress: progress)
         result.installers = InstallerFinder.find(among: result.files, apps: installedApps)
         result.versions = VersionFinder.find(among: result.files, duplicates: result.duplicates)
