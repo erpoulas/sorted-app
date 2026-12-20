@@ -24,16 +24,37 @@ enum FolderPlanner {
     }
 
     /// Where each file goes, as "Folder" or "Folder/Subfolder".
-    static func destinations(for profiles: [FileItem.ID: FileProfile]) async throws -> [FileItem.ID: String] {
+    /// Folders that are already there come first, and only what doesn't fit in them gets new ones.
+    static func destinations(
+        for profiles: [FileItem.ID: FileProfile], existingFolders: [ExistingFolder] = []
+    ) async throws -> [FileItem.ID: String] {
         let sure = profiles.filter { $0.value.confidence >= 0.6 }
         let topics = sure.mapValues { Topic(category: $0.category, subcategory: $0.subcategory) }
         // Classes are already named consistently, so only the rest needs tidying by the model.
         let others = Set(topics.values).filter { $0.category.lowercased() != "school" }
         let counts = Dictionary(topics.values.map { ($0, 1) }, uniquingKeysWith: +)
-        let folders = try await plan(others.sorted { counts[$0, default: 0] > counts[$1, default: 0] }, counts)
+        var folders = classFolders(for: Set(topics.values), among: existingFolders)
+        for topic in others where !existingFolders.isEmpty {
+            let example = sure.first { topics[$0.key] == topic }?.value.summary ?? ""
+            let words = [topic.category, topic.subcategory].compactMap { $0 }.joined(separator: " / ")
+            folders[topic] = try await FolderMatcher.folder(for: words, example: example, among: existingFolders)?.name
+        }
+        let homeless = others.filter { folders[$0] == nil }
+        folders.merge(try await plan(homeless.sorted { counts[$0, default: 0] > counts[$1, default: 0] }, counts)) { known, _ in known }
 
         let planned = topics.mapValues { folders[$0] ?? FolderNames.cleanPath([$0.category, $0.subcategory]) }
         return profiles.mapValues { _ in FolderNames.unsorted }.merging(withoutTinySubfolders(planned)) { $1 }
+            .mapValues { ExistingFolder.matchingCapitals(of: $0, in: existingFolders) }
+    }
+
+    /// A student's own folder for a class, recognised by the course code in its name.
+    static func classFolders(for topics: Set<Topic>, among folders: [ExistingFolder]) -> [Topic: String] {
+        var found: [Topic: String] = [:]
+        for topic in topics where topic.category.lowercased() == "school" {
+            guard let course = topic.subcategory else { continue }
+            found[topic] = folders.first { Courses.mentioned(in: $0.name, from: [course]) != nil }?.name
+        }
+        return found
     }
 
     /// A subfolder for a single file is just more clicking, so that file goes in the folder above.

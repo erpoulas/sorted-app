@@ -26,7 +26,13 @@ struct FolderRow: View {
         } label: {
             HStack {
                 Image(systemName: "folder")
-                TextField("Folder", text: $name).textFieldStyle(.plain).onSubmit { sort.rename(folder, to: name) }
+                if sort.isAlreadyThere(folder) {
+                    Text(folder)
+                    Text("Already there").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                } else {
+                    TextField("Folder", text: $name).textFieldStyle(.plain).onSubmit { sort.rename(folder, to: name) }
+                }
                 Text(files.count.formatted()).foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())

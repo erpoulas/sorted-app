@@ -14,6 +14,7 @@ final class AppModel {
     private(set) var canUndo = FileRestorer.canUndo
     var marked: Set<FileItem.ID> = []
     private(set) var documentCopies: Set<FileItem.ID> = []  // copies that are documents, or folders with some inside
+    private var stayingFolders: Set<FileItem.ID> = []  // files can be sorted into these
     var bigFileMB = 100
     var message: String?
 
@@ -118,9 +119,10 @@ final class AppModel {
         step = .cleanUp
     }
 
-    func showSortedFolder() {
+    func showSortedFiles() {
         guard let folder else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([folder.appending(path: "Sorted")])
+        let sorted = folder.appending(path: "Sorted")  // not made if everything went into folders that were already there
+        NSWorkspace.shared.activateFileViewerSelecting([FileManager.default.fileExists(atPath: sorted.path) ? sorted : folder])
     }
 
     // MARK: Scan
@@ -146,6 +148,7 @@ final class AppModel {
             documentCopies = Set((found.duplicates + found.duplicateFolders).flatMap(\.files).filter(Documents.isPart).map(\.id))
             marked = Set(suggestedTrash(in: found).map(\.id))
             result = found
+            stayingFolders = Set(foldersThatCanStay.filter { ExistingFolder.hasClearName($0.url.lastPathComponent) }.map(\.id))
             step = .cleanUp
         } catch is CancellationError {
         } catch {
@@ -175,7 +178,25 @@ final class AppModel {
     // MARK: Sort
 
     /// Loose files, plus folders that can move as one piece. Linked projects never move.
-    var sortableItems: [FileItem] { sortableFiles + (result?.folders ?? []) }
+    var sortableItems: [FileItem] { sortableFiles + (result?.folders ?? []).filter { !stays($0) } }
+
+    /// Folders that could hold other files too. Code would only get mixed up.
+    var foldersThatCanStay: [FileItem] {
+        (result?.folders ?? []).filter { !$0.hasCode }
+            .sorted { $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending }
+    }
+
+    func stays(_ folder: FileItem) -> Bool { stayingFolders.contains(folder.id) }
+
+    func setStays(_ folder: FileItem, _ on: Bool) {
+        if on { stayingFolders.insert(folder.id) } else { stayingFolders.remove(folder.id) }
+    }
+
+    /// Where files can go without making a new folder.
+    var existingFolders: [ExistingFolder] {
+        guard let folder else { return [] }
+        return foldersThatCanStay.filter(stays).map { ExistingFolder($0.url) } + ExistingFolder.fromLastSort(in: folder)
+    }
 
     private var sortableFiles: [FileItem] {
         (result?.files ?? []).filter { isLoose($0) && !$0.linksToNearbyFiles }
@@ -183,7 +204,7 @@ final class AppModel {
 
     func applySort() async {
         guard let folder, !isBusy else { return }
-        let moves = sort.moves(into: folder.appending(path: "Sorted"))
+        let moves = sort.moves(in: folder)
         progress = ScanProgress(label: "Moving \(moves.count.formatted()) items…")
         do {
             let outcome = try await Task.detached { try FileMover.move(moves, root: folder) }.value

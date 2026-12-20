@@ -15,12 +15,12 @@ struct DoneView: View {
                     Text("\(summary.trashedCount.formatted()) items went to the Trash. Empty it to free up \(summary.trashedBytes.formatted(.byteCount(style: .file))).")
                 }
                 if summary.movedCount > 0 {
-                    Text("\(summary.movedCount.formatted()) items moved into the Sorted folder.")
+                    Text("\(summary.movedCount.formatted()) items moved into their folders.")
                 }
             }
         } actions: {
             if summary.movedCount > 0 {
-                Button("Show in Finder") { model.showSortedFolder() }.buttonStyle(.borderedProminent)
+                Button("Show in Finder") { model.showSortedFiles() }.buttonStyle(.borderedProminent)
             }
             Button("Clean Another Folder") { model.startOver() }
             if !summary.isEmpty {

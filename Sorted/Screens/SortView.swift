@@ -49,22 +49,34 @@ struct SortView: View {
 
     private var start: some View {
         let files = model.sortableItems
-        return ContentUnavailableView {
-            Label("Sort \(files.count.formatted()) loose files and folders", systemImage: "folder.badge.gearshape")
-        } description: {
-            Text("Apple Intelligence reads each one, then suggests where it goes and what to call it. Folders move as one piece. Code files are never renamed, and code repositories, games and video or 3D projects stay where they are.")
-        } actions: {
-            VStack(spacing: 16) {
-                PrivacyNote()
-                studentSwitch
-                HStack {
-                    Button("Back") { model.goBackToCleanUp() }
-                    Button("Skip") { model.continueToNextStep() }
-                    Button("Suggest Folders") { sort.start(files, keepImages: model.hasLinkedProjects) }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(files.isEmpty)
+        return VStack(spacing: 0) {
+            ScrollView {
+                ContentUnavailableView {
+                    Label("Sort \(files.count.formatted()) loose files and folders", systemImage: "folder.badge.gearshape")
+                } description: {
+                    Text("Folders move as one piece. Code files are never renamed, and code repositories, games and video or 3D projects stay where they are.")
+                } actions: {
+                    VStack(spacing: 16) {
+                        if !model.foldersThatCanStay.isEmpty { StayingFolders(model: model) }
+                        studentSwitch
+                        PrivacyNote()
+                    }
                 }
+                .padding(.vertical)
             }
+            .defaultScrollAnchor(.center, for: .alignment)
+            Divider()
+            HStack {
+                Button("Back") { model.goBackToCleanUp() }
+                Spacer()
+                Button("Skip") { model.continueToNextStep() }
+                Button("Suggest Folders") {
+                    sort.start(files, keepImages: model.hasLinkedProjects, existingFolders: model.existingFolders)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(files.isEmpty)
+            }
+            .padding()
         }
     }
 
@@ -127,7 +139,7 @@ struct SortView: View {
             Divider()
             HStack {
                 let count = sort.included.count
-                Text("\(count.formatted()) of \(sort.items.count.formatted()) items will move into \(model.folder?.lastPathComponent ?? "")/Sorted").font(.headline)
+                Text("\(count.formatted()) of \(sort.items.count.formatted()) items will move. New folders are made in \(model.folder?.lastPathComponent ?? "")/Sorted.").font(.headline)
                 Spacer()
                 Button("Back") { sort.reset() }
                 Button("Move \(count.formatted()) Items") { Task { await model.applySort() } }

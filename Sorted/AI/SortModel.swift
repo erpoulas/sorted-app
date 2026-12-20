@@ -7,20 +7,25 @@ final class SortModel {
     private(set) var items: [SortItem] = []
     private(set) var progress: ScanProgress?
     private(set) var keptImages = false  // images were left out because linked projects may use them
+    private(set) var existingFolders: [ExistingFolder] = []  // already on the Mac, and staying where they are
     private var addedFolders: Set<String> = []  // made by the person, and possibly still empty
     private var task: Task<Void, Never>?
 
-    init(items: [SortItem] = []) { self.items = items }
+    init(items: [SortItem] = [], existingFolders: [ExistingFolder] = []) {
+        self.items = items
+        self.existingFolders = existingFolders
+    }
 
     var folders: [String] {
-        addedFolders.union(items.map(\.destination)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        addedFolders.union(existingFolders.map(\.name)).union(items.map(\.destination)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
     var included: [SortItem] { items.filter(\.isIncluded) }
 
     // MARK: Ask the AI
 
-    func start(_ files: [FileItem], keepImages: Bool) {
+    func start(_ files: [FileItem], keepImages: Bool, existingFolders: [ExistingFolder]) {
         guard task == nil else { return }
+        self.existingFolders = existingFolders
         items = []
         addedFolders = []
         progress = ScanProgress(label: "Starting…", fraction: 0)
@@ -39,6 +44,7 @@ final class SortModel {
         progress = nil
         items = []
         addedFolders = []
+        existingFolders = []
     }
 
     private func run(_ files: [FileItem], keepImages: Bool) async {
@@ -81,7 +87,7 @@ final class SortModel {
         guard !Task.isCancelled else { return }
 
         progress = ScanProgress(label: "Planning folders…")
-        let destinations = (try? await FolderPlanner.destinations(for: profiles)) ?? [:]
+        let destinations = (try? await FolderPlanner.destinations(for: profiles, existingFolders: existingFolders)) ?? [:]
         guard !Task.isCancelled else { return }
         items = files.map { file in
             var item = SortItem(
@@ -107,7 +113,11 @@ final class SortModel {
         addedFolders.insert(path)
     }
 
-    private func path(named name: String) -> String { FolderNames.cleanPath(name.split(separator: "/").map(String.init)) }
+    private func path(named name: String) -> String {
+        ExistingFolder.matchingCapitals(of: FolderNames.cleanPath(name.split(separator: "/").map(String.init)), in: existingFolders)
+    }
+
+    func isAlreadyThere(_ folder: String) -> Bool { ExistingFolder.find(for: folder, in: existingFolders) != nil }
 
     func rename(_ folder: String, to name: String) {
         let path = path(named: name)
@@ -139,8 +149,13 @@ final class SortModel {
 
     // MARK: Apply
 
-    func moves(into base: URL) -> [(item: FileItem, to: URL)] {
-        included.map { ($0.file, base.appending(path: $0.destination).appending(path: $0.finalName)) }
+    /// New folders are made inside "Sorted". Folders that were already there stay where they are.
+    func moves(in root: URL) -> [(item: FileItem, to: URL)] {
+        included.map { item in
+            let parent = ExistingFolder.find(for: item.destination, in: existingFolders)?.url.deletingLastPathComponent()
+                ?? root.appending(path: "Sorted")
+            return (item.file, parent.appending(path: item.destination).appending(path: item.finalName))
+        }
     }
 
     func remove(_ ids: Set<FileItem.ID>) { items.removeAll { ids.contains($0.id) } }

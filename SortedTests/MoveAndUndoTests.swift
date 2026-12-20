@@ -46,4 +46,18 @@ struct MoveAndUndoTests {
         let outcome = try FileMover.move([(item, folder.url.appending(path: "Sorted/notes.txt"))], root: folder.url)
         #expect(outcome.done.isEmpty && outcome.problems.count == 1)
     }
+
+    @MainActor @Test func aFolderThatWasAlreadyThereKeepsItsFiles() throws {
+        try folder.add("Taxes/notes.txt", "already here")
+        try folder.add("notes.txt", "new one")
+        let path = folder.url.appending(path: "notes.txt").path
+        let item = try #require(try folder.scan().files.first { $0.id == path })
+        let taxes = ExistingFolder(folder.url.appending(path: "Taxes"))
+        let sort = SortModel(items: [SortItem(file: item, profile: nil, destination: "Taxes")], existingFolders: [taxes])
+
+        #expect(try FileMover.move(sort.moves(in: folder.url), root: folder.url).problems.isEmpty)
+        #expect(folder.contains("Taxes/notes.txt") && folder.contains("Taxes/notes 2.txt") && !folder.contains("notes.txt"))
+        _ = try FileRestorer.undoLast()
+        #expect(folder.contains("Taxes/notes.txt") && folder.contains("notes.txt") && !folder.contains("Taxes/notes 2.txt"))
+    }
 }
