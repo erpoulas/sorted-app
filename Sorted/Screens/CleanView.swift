@@ -7,14 +7,21 @@ struct CleanView: View {
     @State private var selected: FileItem.ID?
 
     private var selectedFile: FileItem? {
-        (result.files + result.junk + result.duplicateFolders.flatMap(\.files)).first { $0.id == selected }
+        (result.files + result.junk + result.duplicateFolders.flatMap(\.files) + result.similarFolders.flatMap(\.files))
+            .first { $0.id == selected }
+    }
+
+    private var comparison: FolderComparison? {
+        guard let selectedFile else { return nil }
+        return result.similarFolders.compactMap { $0.comparison(for: selectedFile) }.first
     }
 
     var body: some View {
         VStack(spacing: 0) {
             HSplitView {
                 list.frame(minWidth: 440, maxWidth: .infinity)
-                FilePreviewPane(file: selectedFile, root: model.folder).frame(minWidth: 220, idealWidth: 300, maxWidth: 460, maxHeight: .infinity)
+                FilePreviewPane(file: selectedFile, root: model.folder, comparison: comparison)
+                    .frame(minWidth: 220, idealWidth: 300, maxWidth: 460, maxHeight: .infinity)
             }
             Divider()
             CleanUpBar(model: model, items: model.cleanSelection)
@@ -23,6 +30,8 @@ struct CleanView: View {
 
     private var list: some View {
         List(selection: $selected) {
+            Text("Green stays. Red goes to the Trash. Documents always start on Keep, so only you can choose to trash one.")
+                .foregroundStyle(.secondary)
             if !model.duplicateFolders.isEmpty {
                 Section {
                     ForEach(model.duplicateFolders) { copies($0, of: "folder") }
@@ -30,6 +39,7 @@ struct CleanView: View {
                     header("Copied folders", about: "Every file inside is exactly the same, so one folder is enough.")
                 }
             }
+            if !model.similarFolders.isEmpty { similarFolders }
             Section {
                 ForEach(model.duplicates) { copies($0, of: "file") }
                 if model.duplicates.isEmpty { Text("None found").foregroundStyle(.secondary) }
@@ -39,13 +49,13 @@ struct CleanView: View {
             if !model.versions.isEmpty { versions }
             if !model.installers.isEmpty { installers }
             Section {
-                ForEach(result.junk) { FileRow(model: model, file: $0, reason: "Not needed on a Mac").tag($0.id) }
+                ForEach(result.junk) { FileRow(model: model, file: $0, note: "Not needed on a Mac").tag($0.id) }
                 if result.junk.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
-                header("Leftover junk", about: "Bits that Windows and Office leave behind.")
+                header("Leftover junk", about: "Bits that Windows leaves behind. Never your documents.")
             }
             Section {
-                ForEach(model.bigFiles) { FileRow(model: model, file: $0, reason: nil).tag($0.id) }
+                ForEach(model.bigFiles) { FileRow(model: model, file: $0, note: nil).tag($0.id) }
                 if model.bigFiles.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
                 HStack {
@@ -64,7 +74,7 @@ struct CleanView: View {
         Section {
             ForEach(model.versions) { group in
                 FileGroupRows(model: model, title: "\(group.files.count) versions of \(group.name)", files: group.files) { file in
-                    file.id == group.files.first?.id ? "Newest" : "Older version"
+                    [file.id == group.files.first?.id ? "Newest" : "Older", lastChanged(file)].compactMap { $0 }.joined(separator: ", ")
                 }
             }
         } header: {
@@ -77,7 +87,7 @@ struct CleanView: View {
             ForEach(model.installers) { installer in
                 FileRow(
                     model: model, file: installer.file,
-                    reason: installer.isInstalled ? "You already have this app" : "Can't find this app on your Mac")
+                    note: installer.isInstalled ? "You already have this app" : "Can't find this app on your Mac")
                     .tag(installer.id)
             }
         } header: {
@@ -87,10 +97,33 @@ struct CleanView: View {
 
     private func copies(_ group: DuplicateGroup, of kind: String) -> some View {
         FileGroupRows(model: model, title: "\(group.files.count) copies of the same \(kind)", files: group.files) { file in
-            if file.id == group.keeper { return group.keeperReason }
-            return model.isLoose(file) ? "Extra copy" : "Extra copy, but its folder may need it"
+            if file.id == group.keeper { return "Best one to keep: \(group.keeperReason.prefix(1).lowercased() + group.keeperReason.dropFirst())" }
+            return model.isLoose(file) ? nil : "Its folder may need it"
         }
     }
+
+    private var similarFolders: some View {
+        Section {
+            ForEach(model.similarFolders) { group in
+                FileGroupRows(model: model, title: "\(group.files.count) folders that are almost the same", files: group.files) { folder in
+                    group.comparison(for: folder).map(differences) ?? "Changed most recently"
+                }
+            }
+        } header: {
+            header("Similar code folders", about: "Click a folder to see what's different in it. You choose which ones to trash.")
+        }
+    }
+
+    private func differences(_ comparison: FolderComparison) -> String {
+        if comparison.changed.isEmpty && comparison.onlyHere.isEmpty { return "Everything in it is also in the newest folder" }
+        let parts = [(comparison.same.count, "the same"), (comparison.changed.count, "changed"), (comparison.onlyHere.count, "only in here")]
+        return "Files: " + parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
+    }
+
+    private func lastChanged(_ file: FileItem) -> String? {
+        file.modified.map { "last changed \($0.formatted(date: .abbreviated, time: .omitted))" }
+    }
+
 
     private var leftAlone: some View {
         Section("Left alone") {
@@ -100,8 +133,10 @@ struct CleanView: View {
                     ForEach(result.codeFolders) { Text($0.url.path).foregroundStyle(.secondary) }
                 }
             }
-            DisclosureGroup("\(result.skippedFolders.count) app packages or unreadable folders") {
-                ForEach(result.skippedFolders, id: \.self) { Text($0).foregroundStyle(.secondary) }
+            if !result.skippedFolders.isEmpty {
+                DisclosureGroup("\(result.skippedFolders.count) app packages or unreadable folders") {
+                    ForEach(result.skippedFolders, id: \.self) { Text($0).foregroundStyle(.secondary) }
+                }
             }
         }
     }

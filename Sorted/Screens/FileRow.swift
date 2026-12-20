@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// One file with a Keep or Trash switch, and the reason behind the suggestion.
+/// One file with a Keep or Trash switch, and a note about it.
 struct FileRow: View {
     let model: AppModel
     let file: FileItem
-    let reason: String?
+    let note: String?
+    var showsLocation = true  // not needed in a folder drawing
 
     private var isGoingToTrash: Bool { model.marked.contains(file.id) }
 
@@ -20,13 +21,7 @@ struct FileRow: View {
                 }
                 .strikethrough(isGoingToTrash)
                 .foregroundStyle(isGoingToTrash ? .secondary : .primary)
-                HStack(spacing: 4) {
-                    Image(systemName: "folder")
-                    Text(location)
-                    if let reason { Text("· \(reason)") }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                if !caption.isEmpty { Text(caption).font(.caption).foregroundStyle(.secondary) }
             }
             .lineLimit(1)
             .truncationMode(.middle)
@@ -46,10 +41,8 @@ struct FileRow: View {
         .help(file.url.path)
     }
 
-    /// The folder it is in, starting from the chosen one: "Downloads/School".
-    private var location: String {
-        let parent = file.url.deletingLastPathComponent()
-        guard let root = model.folder else { return parent.lastPathComponent }
-        return root.lastPathComponent + parent.path.dropFirst(root.path.count)
+    private var caption: String {
+        let location = showsLocation ? "In " + FolderPath.names(to: file.url, root: model.folder).dropLast().joined(separator: " › ") : nil
+        return [location, note].compactMap { $0 }.joined(separator: " · ")
     }
 }

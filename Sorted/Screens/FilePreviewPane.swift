@@ -6,13 +6,14 @@ import SwiftUI
 struct FilePreviewPane: View {
     let file: FileItem?
     let root: URL?
+    var comparison: FolderComparison?  // only for a folder that is like a newer one
 
     var body: some View {
         if let file {
             VStack(spacing: 0) {
                 FolderTrail(file: file.url, root: root)
                 Divider()
-                if file.isFolder { FolderPreview(folder: file.url) } else { QuickLookPreview(url: file.url) }
+                if file.isFolder { FolderPreview(folder: file.url, comparison: comparison) } else { QuickLookPreview(url: file.url) }
                 Divider()
                 details(of: file)
             }
@@ -44,33 +45,13 @@ private struct FolderTrail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("In this folder").font(.caption).foregroundStyle(.secondary)
-            Label(FolderTrail.names(for: file, root: root).joined(separator: " › "), systemImage: "folder.fill")
+            Label(FolderPath.names(to: file, root: root).dropLast().joined(separator: " › "), systemImage: "folder.fill")
                 .fontWeight(.medium)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .help(file.deletingLastPathComponent().path)
-    }
-
-    static func names(for file: URL, root: URL?) -> [String] {
-        let folder = file.deletingLastPathComponent()
-        guard let root, folder.path.hasPrefix(root.path) else { return [folder.lastPathComponent] }
-        return [root.lastPathComponent] + folder.path.dropFirst(root.path.count).split(separator: "/").map(String.init)
-    }
-}
-
-/// What is inside a folder.
-private struct FolderPreview: View {
-    let folder: URL
-    @State private var names: [String] = []
-
-    var body: some View {
-        List(names, id: \.self) { Text($0).lineLimit(1).truncationMode(.middle) }
-            .task(id: folder) {
-                names = MovableFolders.visibleFiles(in: folder).prefix(200)
-                    .map { String($0.path.dropFirst(folder.path.count + 1)) }.sorted()
-            }
     }
 }
 
