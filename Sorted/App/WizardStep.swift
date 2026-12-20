@@ -18,8 +18,8 @@ enum WizardStep: Int, CaseIterable, Identifiable {
     var explanation: String {
         switch self {
         case .chooseFolder: "Pick a messy folder. Sorted only looks at it for now."
-        case .cleanUp: "Extra copies and junk are already ticked. Untick anything you want to keep."
-        case .sort: "Apple Intelligence suggests a folder for each file. You decide what actually moves."
+        case .cleanUp: "Each file is marked Keep or Trash. Click one to see it, and change anything you like."
+        case .sort: "Apple Intelligence reads each file, then suggests a folder and a clearer name."
         case .done: "Here is what changed. You can undo any of it."
         }
     }

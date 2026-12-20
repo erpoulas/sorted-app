@@ -110,7 +110,7 @@ final class AppModel {
             let found = try await task.value
             marked = Set(found.junk.map(\.id))
             for group in found.duplicates where !group.files[0].linksToNearbyFiles {
-                marked.formUnion(group.files.filter { $0.id != group.keeper && isLoose($0, in: folder) }.map(\.id))
+                marked.formUnion(group.files.filter { $0.id != group.keeper && isLoose($0) }.map(\.id))
             }
             result = found
             step = .cleanUp
@@ -123,7 +123,8 @@ final class AppModel {
     }
 
     /// Not tucked into a subfolder. A subfolder may need its own copy of a file, so those are never pre-ticked.
-    func isLoose(_ file: FileItem, in folder: URL) -> Bool {
+    func isLoose(_ file: FileItem) -> Bool {
+        guard let folder else { return false }
         let parent = file.url.deletingLastPathComponent().path
         return MovableFolders.looseLocations(root: folder).contains { $0.path == parent }
     }
@@ -136,8 +137,7 @@ final class AppModel {
     var sortableItems: [FileItem] { sortableFiles + (result?.folders ?? []) }
 
     private var sortableFiles: [FileItem] {
-        guard let folder else { return [] }
-        return (result?.files ?? []).filter { isLoose($0, in: folder) && !$0.linksToNearbyFiles }
+        (result?.files ?? []).filter { isLoose($0) && !$0.linksToNearbyFiles }
     }
 
     func applySort() async {
@@ -180,13 +180,6 @@ final class AppModel {
 
     func setMarked(_ items: [FileItem], _ on: Bool) {
         if on { marked.formUnion(items.map(\.id)) } else { marked.subtract(items.map(\.id)) }
-    }
-
-    /// The new keeper and the old one swap checkbox states.
-    func keep(_ file: FileItem, in group: DuplicateGroup) {
-        guard let index = result?.duplicates.firstIndex(where: { $0.id == group.id }) else { return }
-        if marked.remove(file.id) != nil { marked.insert(group.keeper) }
-        result?.duplicates[index].keeper = file.id
     }
 
     // MARK: Apply and undo

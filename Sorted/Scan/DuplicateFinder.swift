@@ -30,7 +30,9 @@ enum DuplicateFinder {
         result.duplicates = byHash.filter { $0.value.count > 1 }
             .map { hash, files in
                 let ranked = files.sorted { keeperRank($0.url, root: root) < keeperRank($1.url, root: root) }
-                return DuplicateGroup(id: hash, files: ranked, keeper: ranked[0].id)
+                return DuplicateGroup(
+                    id: hash, files: ranked, keeper: ranked[0].id,
+                    keeperReason: reason(toKeep: ranked[0].url, over: ranked.dropFirst().map(\.url), root: root))
             }
             .sorted { $0.files[0].size * Int64($0.files.count - 1) > $1.files[0].size * Int64($1.files.count - 1) }
     }
@@ -48,12 +50,28 @@ enum DuplicateFinder {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Says which of the rules in `keeperRank` decided it, in plain words.
+    private static func reason(toKeep keeper: URL, over others: [URL], root: URL) -> String {
+        if !isPartial(keeper), others.allSatisfy(isPartial) { return "The others are unfinished downloads" }
+        if !isInDownloads(keeper, root: root), others.allSatisfy({ isInDownloads($0, root: root) }) {
+            return "Already filed outside Downloads"
+        }
+        if !isGeneric(keeper), others.allSatisfy(isGeneric) { return "Has the original name" }
+        return "Easiest one to find"
+    }
+
+    private static func isPartial(_ url: URL) -> Bool {
+        ["part", "crdownload", "download", "tmp"].contains(url.pathExtension.lowercased())
+    }
+
+    private static func isInDownloads(_ url: URL, root: URL) -> Bool {
+        url.path.dropFirst(root.path.count).lowercased().split(separator: "/").dropLast().contains("downloads")
+    }
+
     /// Lowest rank is kept: not an unfinished download, then outside Downloads, then a meaningful name, then the shortest path.
     static func keeperRank(_ url: URL, root: URL) -> (Int, Int, String) {
         let relative = url.path.dropFirst(root.path.count)
-        let folders = relative.lowercased().split(separator: "/").dropLast()
-        let isPartial = ["part", "crdownload", "download", "tmp"].contains(url.pathExtension.lowercased())
-        let penalty = (isPartial ? 4 : 0) + (folders.contains("downloads") ? 2 : 0) + (isGeneric(url) ? 1 : 0)
+        let penalty = (isPartial(url) ? 4 : 0) + (isInDownloads(url, root: root) ? 2 : 0) + (isGeneric(url) ? 1 : 0)
         return (penalty, relative.count, url.path)
     }
 

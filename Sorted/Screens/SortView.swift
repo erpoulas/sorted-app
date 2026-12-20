@@ -1,9 +1,11 @@
+import QuickLook
 import SwiftUI
 
 struct SortView: View {
     let model: AppModel
     let sort: SortModel
     @State private var isEditingClasses = false
+    @State private var preview: URL?
     @AppStorage(Courses.isStudentKey) private var isStudent = false
 
     var body: some View {
@@ -30,6 +32,7 @@ struct SortView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $isEditingClasses) { ClassesView() }
+        .quickLookPreview($preview, in: sort.items.map(\.file.url))
     }
 
     private var start: some View {
@@ -37,9 +40,10 @@ struct SortView: View {
         return ContentUnavailableView {
             Label("Sort \(files.count.formatted()) loose files and folders", systemImage: "folder.badge.gearshape")
         } description: {
-            Text("Apple Intelligence reads each one on this Mac and suggests where it goes. Folders move as one piece. Code repositories, game projects and video or 3D projects stay where they are.")
+            Text("Apple Intelligence reads each one, then suggests where it goes and what to call it. Folders move as one piece. Code repositories, game projects and video or 3D projects stay where they are.")
         } actions: {
             VStack(spacing: 16) {
+                PrivacyNote()
                 studentSwitch
                 HStack {
                     Button("Back") { model.goBackToCleanUp() }
@@ -76,17 +80,32 @@ struct SortView: View {
                 .padding()
                 Divider()
             }
+            if sort.suggestedNameCount > 0 {
+                HStack {
+                    Label("Clearer names suggested for \(sort.suggestedNameCount.formatted()) items, based on what's inside them", systemImage: "character.cursor.ibeam")
+                    Spacer()
+                    Button("Use All Names") { sort.useSuggestedNames(true) }
+                    Button("Use None") { sort.useSuggestedNames(false) }
+                }
+                .padding()
+                Divider()
+            }
             HSplitView {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Now").font(.headline).padding(8)
-                    List(sort.items) { CurrentRow(sort: sort, item: $0) }
+                    Text("Your files now").font(.headline).padding(8)
+                    List(sort.items) { item in CurrentRow(sort: sort, item: item) { preview = item.file.url } }
                 }
-                .frame(minWidth: 280)
+                .frame(minWidth: 340)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("After: drag files between folders, or click a folder name to change it").font(.headline).padding(8)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("After").font(.headline)
+                        Text("Drag files between folders, or click a folder's name to change it.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                    .padding(8)
                     List(sort.folders, id: \.self) { FolderRow(sort: sort, folder: $0) }
                 }
-                .frame(minWidth: 360)
+                .frame(minWidth: 300)
             }
             Divider()
             HStack {
@@ -100,71 +119,5 @@ struct SortView: View {
             }
             .padding()
         }
-    }
-}
-
-/// Left side: where the file is now. Untick it to leave it there.
-private struct CurrentRow: View {
-    let sort: SortModel
-    let item: SortItem
-
-    var body: some View {
-        Toggle(isOn: Binding(get: { item.isIncluded }, set: { on in sort.setIncluded(on) { $0.id == item.id } })) {
-            VStack(alignment: .leading) {
-                if item.file.isFolder {
-                    Label(item.file.url.lastPathComponent, systemImage: "folder.fill")
-                } else {
-                    Text(item.file.url.lastPathComponent)
-                }
-                Text(item.profile?.summary ?? "The AI couldn't read this one").font(.caption).foregroundStyle(.secondary)
-            }
-            .lineLimit(1)
-            .truncationMode(.middle)
-        }
-        .help(item.profile?.summary ?? "")
-    }
-}
-
-/// Right side: a folder and what will be in it.
-private struct FolderRow: View {
-    let sort: SortModel
-    let folder: String
-    @State private var name = ""
-    @State private var isOpen = false
-
-    var body: some View {
-        let files = sort.included.filter { $0.destination == folder }
-        DisclosureGroup(isExpanded: $isOpen) {
-            ForEach(files) { item in
-                HStack {
-                    if item.file.isFolder { Image(systemName: "folder.fill") }
-                    Text(item.finalName).lineLimit(1).truncationMode(.middle)
-                    Spacer()
-                    if let suggested = item.suggestedName {
-                        Toggle("Rename", isOn: Binding(
-                            get: { item.usesSuggestedName }, set: { sort.setSuggestedName($0, for: item.id) }))
-                            .help("Use the suggested name: \(suggested)")
-                    }
-                }
-                .draggable(item.id)
-                .contextMenu {
-                    Menu("Move To") {
-                        ForEach(sort.folders, id: \.self) { other in Button(other) { sort.move([item.id], to: other) } }
-                    }
-                }
-            }
-        } label: {
-            HStack {
-                Image(systemName: "folder")
-                TextField("Folder", text: $name).textFieldStyle(.plain).onSubmit { sort.rename(folder, to: name) }
-                Text(files.count.formatted()).foregroundStyle(.secondary)
-            }
-            .contentShape(Rectangle())
-        }
-        .dropDestination(for: String.self) { ids, _ in
-            sort.move(ids, to: folder)
-            return true
-        }
-        .onAppear { name = folder }
     }
 }

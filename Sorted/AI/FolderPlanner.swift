@@ -32,9 +32,19 @@ enum FolderPlanner {
         let counts = Dictionary(topics.values.map { ($0, 1) }, uniquingKeysWith: +)
         let folders = try await plan(others.sorted { counts[$0, default: 0] > counts[$1, default: 0] }, counts)
 
-        return profiles.mapValues { _ in FolderNames.unsorted }.merging(topics.mapValues { topic in
-            folders[topic] ?? FolderNames.cleanPath([topic.category, topic.subcategory])
-        }) { $1 }
+        let planned = topics.mapValues { folders[$0] ?? FolderNames.cleanPath([$0.category, $0.subcategory]) }
+        return profiles.mapValues { _ in FolderNames.unsorted }.merging(withoutTinySubfolders(planned)) { $1 }
+    }
+
+    /// A subfolder for a single file is just more clicking, so that file goes in the folder above.
+    /// A student's classes keep theirs, because more files for a class are sure to come.
+    static func withoutTinySubfolders(_ destinations: [FileItem.ID: String]) -> [FileItem.ID: String] {
+        let counts = Dictionary(destinations.values.map { ($0, 1) }, uniquingKeysWith: +)
+        let classes = Set(Courses.all.map { FolderNames.cleanPath(["School", Courses.name($0)]) })
+        return destinations.mapValues { path in
+            guard counts[path] == 1, !classes.contains(path), let folder = path.split(separator: "/").first else { return path }
+            return String(folder)
+        }
     }
 
     private static func plan(_ topics: [Topic], _ counts: [Topic: Int]) async throws -> [Topic: String] {

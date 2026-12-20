@@ -22,6 +22,15 @@ struct FolderScannerTests {
         let groups = try folder.scan().duplicates
         #expect(groups.count == 1)
         #expect(groups[0].keeper.hasSuffix("/essay.txt"))
+        #expect(groups[0].keeperReason == "Has the original name")
+    }
+
+    @Test func aFiledCopyBeatsOneInDownloads() throws {
+        try folder.add("Downloads/essay.txt", "same words")
+        try folder.add("School/essay.txt", "same words")
+        let group = try #require(try folder.scan().duplicates.first)
+        #expect(group.keeper.hasSuffix("/School/essay.txt"))
+        #expect(group.keeperReason == "Already filed outside Downloads")
     }
 
     @Test func codeProjectsAreLeftAlone() throws {

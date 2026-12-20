@@ -1,28 +1,7 @@
 import Foundation
 import Observation
-import UniformTypeIdentifiers
 
-struct SortItem: Identifiable {
-    let file: FileItem
-    let profile: FileProfile?  // nil if the AI couldn't read it
-    var destination: String  // "School/BIOL 1100 Intro to Biology"
-    var isIncluded: Bool
-    var usesSuggestedName = false
-
-    var id: FileItem.ID { file.id }
-    var isImage: Bool { file.isFolder ? file.isMostlyImages : UTType(filenameExtension: file.url.pathExtension)?.conforms(to: .image) == true }
-
-    /// The AI's name with the original extension. Nil if there's nothing better to offer.
-    var suggestedName: String? {
-        guard !file.isFolder, let name = profile.map({ FolderNames.cleanName($0.suggestedName) }), !name.isEmpty else { return nil }
-        let ext = file.url.pathExtension
-        let full = ext.isEmpty || name.lowercased().hasSuffix("." + ext.lowercased()) ? name : "\(name).\(ext)"
-        return full == file.url.lastPathComponent ? nil : full
-    }
-
-    var finalName: String { usesSuggestedName ? suggestedName ?? file.url.lastPathComponent : file.url.lastPathComponent }
-}
-
+/// Asks the AI about each file, then holds the plan while it is reviewed and edited.
 @MainActor @Observable
 final class SortModel {
     private(set) var items: [SortItem] = []
@@ -100,7 +79,7 @@ final class SortModel {
         items = files.map { file in
             var item = SortItem(
                 file: file, profile: profiles[file.id],
-                destination: destinations[file.id] ?? FolderNames.unsorted, isIncluded: true)
+                destination: destinations[file.id] ?? FolderNames.unsorted)
             item.isIncluded = !(keepImages && item.isImage)
             return item
         }.sorted { $0.file.url.lastPathComponent.localizedStandardCompare($1.file.url.lastPathComponent) == .orderedAscending }
@@ -122,8 +101,22 @@ final class SortModel {
         for index in items.indices where matches(items[index]) { items[index].isIncluded = on }
     }
 
-    func setSuggestedName(_ on: Bool, for id: FileItem.ID) {
-        if let index = items.firstIndex(where: { $0.id == id }) { items[index].usesSuggestedName = on }
+    // MARK: Names
+
+    var suggestedNameCount: Int { items.filter { $0.suggestedName != nil }.count }
+
+    func useSuggestedNames(_ on: Bool) {
+        for index in items.indices where items[index].suggestedName != nil { items[index].usesNewName = on }
+    }
+
+    func setUsesNewName(_ on: Bool, for id: FileItem.ID) {
+        if let index = items.firstIndex(where: { $0.id == id }) { items[index].usesNewName = on }
+    }
+
+    func setNewName(_ name: String, for id: FileItem.ID) {
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].newName != name else { return }
+        items[index].newName = name
+        items[index].usesNewName = true  // typing a name means you want it
     }
 
     // MARK: Apply

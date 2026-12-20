@@ -9,7 +9,7 @@ struct FileProfile: Codable, Sendable {
     var category: String
     @Guide(description: "For School, the matching class copied exactly from the list, if there is a list. Otherwise a short, reusable topic")
     var subcategory: String?
-    @Guide(description: "A short, clear file name without an extension")
+    @Guide(description: "A clear new file name of two to six words, based on what is inside, such as Biology Lab Report or Lisbon Packing List. No extension")
     var suggestedName: String
     @Guide(description: "The date written in the file as YYYY-MM-DD, if there is one")
     var detectedDate: String?

@@ -25,6 +25,7 @@ struct DuplicateGroup: Identifiable, Sendable {
     let id: String  // SHA-256 of the contents
     var files: [FileItem]
     var keeper: FileItem.ID
+    var keeperReason = ""  // why that copy was picked
 }
 
 struct ScanResult: Sendable {

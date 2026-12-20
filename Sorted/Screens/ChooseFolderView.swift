@@ -8,7 +8,7 @@ struct ChooseFolderView: View {
         ContentUnavailableView {
             Label("Which folder is a mess?", systemImage: "folder.badge.questionmark")
         } description: {
-            Text("Start with one of these, or pick any folder. Your files never leave this Mac, and nothing changes until you say so.")
+            Text("Start with one of these, or pick any folder. Nothing changes until you say so.")
         } actions: {
             VStack(spacing: 14) {
                 HStack {
@@ -23,6 +23,7 @@ struct ChooseFolderView: View {
                         Button("Scan \(folder.lastPathComponent) Again") { Task { await model.scan() } }
                     }
                 }
+                PrivacyNote().padding(.top, 12)
             }
         }
     }
