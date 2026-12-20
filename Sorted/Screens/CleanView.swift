@@ -29,7 +29,7 @@ struct CleanView: View {
                 ForEach(result.junk) { FileRow(model: model, file: $0) }
                 if result.junk.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
-                header("Windows junk", count: result.junk.count, items: result.junk)
+                header("Leftover junk", count: result.junk.count, items: result.junk)
             }
             Section {
                 ForEach(model.bigFiles) { file in

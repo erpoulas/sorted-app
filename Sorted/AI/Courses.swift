@@ -4,14 +4,23 @@ import Foundation
 /// The topics help the AI match files that don't mention the class. Editable in the Sort tab.
 enum Courses {
     private static let key = "courses"
+    static let isStudentKey = "isStudent"
+
+    /// Students can have their school files sorted by class. Everyone else never sees any of this.
+    static var isStudent: Bool { UserDefaults.standard.bool(forKey: isStudentKey) }
+
+    /// False until someone saves their own list.
+    static var isEdited: Bool { UserDefaults.standard.string(forKey: key) != nil }
 
     static var text: String {
         get { UserDefaults.standard.string(forKey: key) ?? examples }
         set { UserDefaults.standard.set(newValue, forKey: key) }
     }
 
+    /// The classes to sort by. Empty for anyone who isn't a student.
     static var all: [String] {
-        text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard isStudent else { return [] }
+        return text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
     /// The folder name for a class: the line without its topics.

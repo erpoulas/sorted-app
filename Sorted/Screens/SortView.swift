@@ -4,6 +4,7 @@ struct SortView: View {
     let model: AppModel
     let sort: SortModel
     @State private var isEditingClasses = false
+    @AppStorage(Courses.isStudentKey) private var isStudent = false
 
     var body: some View {
         Group {
@@ -38,13 +39,29 @@ struct SortView: View {
         } description: {
             Text("Apple Intelligence reads each one on this Mac and suggests where it goes. Folders move as one piece. Code repositories, game projects and video or 3D projects stay where they are.")
         } actions: {
-            Button("Suggest Folders") { sort.start(files, keepImages: model.hasLinkedProjects) }
-                .buttonStyle(.borderedProminent)
-                .disabled(files.isEmpty)
-            Button("Edit My Classes…") { isEditingClasses = true }
-            Button("Back") { model.goBackToCleanUp() }
-            Button("Finish Without Sorting") { model.continueToNextStep() }
+            VStack(spacing: 16) {
+                studentSwitch
+                HStack {
+                    Button("Back") { model.goBackToCleanUp() }
+                    Button("Skip") { model.continueToNextStep() }
+                    Button("Suggest Folders") { sort.start(files, keepImages: model.hasLinkedProjects) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(files.isEmpty)
+                }
+            }
         }
+    }
+
+    private var studentSwitch: some View {
+        HStack {
+            Toggle("I'm a student, sort school files by class", isOn: $isStudent)
+                .toggleStyle(.switch)
+                .onChange(of: isStudent) {
+                    if isStudent && !Courses.isEdited { isEditingClasses = true }
+                }
+            if isStudent { Button("Edit My Classes…") { isEditingClasses = true } }
+        }
+        .frame(minHeight: 28)
     }
 
     private var review: some View {
@@ -149,31 +166,5 @@ private struct FolderRow: View {
             return true
         }
         .onAppear { name = folder }
-    }
-}
-
-private struct ClassesView: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var text = Courses.text
-
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text("One class per line: code, name, then a colon and topics it covers").font(.headline)
-            TextEditor(text: $text).font(.body.monospaced())
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
-                Button("Save") {
-                    if text != Courses.text {
-                        Courses.text = text
-                        ProfileCache.clear()  // earlier answers used the old list
-                    }
-                    dismiss()
-                }
-                .buttonStyle(.borderedProminent)
-            }
-        }
-        .padding()
-        .frame(width: 480, height: 460)
     }
 }

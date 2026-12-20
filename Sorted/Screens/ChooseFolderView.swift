@@ -8,20 +8,27 @@ struct ChooseFolderView: View {
         ContentUnavailableView {
             Label("Which folder is a mess?", systemImage: "folder.badge.questionmark")
         } description: {
-            Text("Downloads or Desktop is a good place to start. Your files never leave this Mac, and nothing changes until you say so.")
+            Text("Start with one of these, or pick any folder. Your files never leave this Mac, and nothing changes until you say so.")
         } actions: {
-            if let folder = model.folder {
-                Button("Scan \(folder.lastPathComponent)") { Task { await model.scan() } }
-                    .buttonStyle(.borderedProminent)
-                Button("Choose Another Folder…") { chooseFolder() }
-            } else {
-                Button("Choose Folder…") { chooseFolder() }.buttonStyle(.borderedProminent)
+            VStack(spacing: 14) {
+                HStack {
+                    ForEach(CommonFolder.allCases) { place in
+                        Button(place.rawValue, systemImage: place.symbol) { chooseFolder(startingAt: place) }
+                    }
+                }
+                .controlSize(.large)
+                HStack {
+                    Button("Another Folder…") { chooseFolder() }
+                    if let folder = model.folder {
+                        Button("Scan \(folder.lastPathComponent) Again") { Task { await model.scan() } }
+                    }
+                }
             }
         }
     }
 
-    private func chooseFolder() {
-        guard model.chooseFolder() else { return }
+    private func chooseFolder(startingAt place: CommonFolder? = nil) {
+        guard model.chooseFolder(startingAt: place) else { return }
         Task { await model.scan() }
     }
 }

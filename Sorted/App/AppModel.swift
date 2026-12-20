@@ -26,12 +26,13 @@ final class AppModel {
 
     // MARK: Folder
 
-    /// False if the person cancelled.
-    func chooseFolder() -> Bool {
+    /// Asks for a folder, opening at `suggestion` if there is one. False if the person cancelled.
+    func chooseFolder(startingAt suggestion: CommonFolder? = nil) -> Bool {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.prompt = "Choose"
+        if let suggestion { panel.directoryURL = suggestion.url }
         panel.message = "Choose the folder to clean up"
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         do {

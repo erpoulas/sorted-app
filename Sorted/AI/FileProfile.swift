@@ -5,9 +5,9 @@ import FoundationModels
 struct FileProfile: Codable, Sendable {
     @Guide(description: "One sentence saying what the file is")
     var summary: String
-    @Guide(description: "Broad category, such as School, Work, Finance, Personal, Photos, Art, 3D Models, Music, Video, Software")
+    @Guide(description: "Broad category, such as School, Work, Finance, Home, Health, Travel, Events, Recipes, Photos, Art, 3D Models, Music, Video, Software")
     var category: String
-    @Guide(description: "For School, the matching class copied exactly from the list. Otherwise a short, reusable topic")
+    @Guide(description: "For School, the matching class copied exactly from the list, if there is a list. Otherwise a short, reusable topic")
     var subcategory: String?
     @Guide(description: "A short, clear file name without an extension")
     var suggestedName: String

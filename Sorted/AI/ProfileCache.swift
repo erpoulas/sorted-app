@@ -22,8 +22,7 @@ struct ProfileCache {
     static func clear() { try? FileManager.default.removeItem(at: file) }
 
     private func key(_ file: FileItem) -> String {
-        // The suffix makes types the app has since learned to read get read again.
-        let suffix = ["pptx", "xlsx", "zip"].contains(file.url.pathExtension.lowercased()) ? "|2" : ""
-        return "\(file.id)|\(file.modified?.timeIntervalSince1970 ?? 0)\(suffix)"
+        // Students get different answers, so the two kinds are remembered separately.
+        "\(file.id)|\(file.modified?.timeIntervalSince1970 ?? 0)\(Courses.isStudent ? "|student" : "")"
     }
 }
