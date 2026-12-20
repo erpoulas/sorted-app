@@ -11,7 +11,7 @@ struct MainView: View {
             Divider()
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .navigationSubtitle(model.folder?.path ?? "No folder chosen")
+        .navigationSubtitle(model.isPractising ? "Practice folder" : model.folder?.path ?? "No folder chosen")
         .toolbar {
             Button("Start Over", systemImage: "arrow.counterclockwise") { model.startOver() }
                 .disabled(model.isBusy || model.step == .chooseFolder)

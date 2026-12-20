@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		C00000000000000000000002 /* SampleMess in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000001 /* SampleMess */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		B00000000000000000000003 = {
 			isa = PBXContainerItemProxy;
@@ -19,6 +23,7 @@
 /* Begin PBXFileReference section */
 		A00000000000000000000005 /* Sorted.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sorted.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B00000000000000000000001 /* SortedTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SortedTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C00000000000000000000001 /* SampleMess */ = {isa = PBXFileReference; lastKnownFileType = folder; path = SampleMess; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -50,6 +55,7 @@
 			children = (
 				A00000000000000000000004 /* Sorted */,
 				B00000000000000000000002 /* SortedTests */,
+				C00000000000000000000001 /* SampleMess */,
 				A00000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -139,6 +145,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C00000000000000000000002 /* SampleMess in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -23,7 +23,12 @@ final class AppModel {
     var isBusy: Bool { progress != nil }
     var isScanning: Bool { scanTask != nil }
 
-    init() { restoreFolder() }
+    private let settings: UserDefaults
+
+    init(settings: UserDefaults = .standard) {
+        self.settings = settings
+        restoreFolder()
+    }
 
     // MARK: Folder
 
@@ -36,25 +41,43 @@ final class AppModel {
         if let suggestion { panel.directoryURL = suggestion.url }
         panel.message = "Choose the folder to clean up"
         guard panel.runModal() == .OK, let url = panel.url else { return false }
-        do {
-            let bookmark = try url.bookmarkData(options: .withSecurityScope)
-            UserDefaults.standard.set(bookmark, forKey: Self.bookmarkKey)
-        } catch {
-            message = "Sorted can use this folder now, but won't remember it: \(error.localizedDescription)"
-        }
+        remember(url)
         open(url)
         return true
     }
 
+    /// Opens and scans a made-up messy folder. The real folder from last time is still remembered.
+    func practice() async {
+        guard !isBusy else { return }
+        do {
+            open(try PracticeFolder.makeFresh())
+            await scan()
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    var isPractising: Bool { folder.map(PracticeFolder.contains) ?? false }
+
+    /// So the same folder is ready the next time the app opens.
+    private func remember(_ url: URL) {
+        do {
+            let bookmark = try url.bookmarkData(options: .withSecurityScope)
+            settings.set(bookmark, forKey: Self.bookmarkKey)
+        } catch {
+            message = "Sorted can use this folder now, but won't remember it: \(error.localizedDescription)"
+        }
+    }
+
     private func restoreFolder() {
-        guard let bookmark = UserDefaults.standard.data(forKey: Self.bookmarkKey) else { return }
+        guard let bookmark = settings.data(forKey: Self.bookmarkKey) else { return }
         var stale = false
         guard let url = try? URL(
             resolvingBookmarkData: bookmark, options: .withSecurityScope, bookmarkDataIsStale: &stale)
         else { return }
         open(url)
         if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) {
-            UserDefaults.standard.set(fresh, forKey: Self.bookmarkKey)
+            settings.set(fresh, forKey: Self.bookmarkKey)
         }
     }
 

@@ -19,9 +19,15 @@ struct ChooseFolderView: View {
                 .controlSize(.large)
                 HStack {
                     Button("Another Folder…") { chooseFolder() }
-                    if let folder = model.folder {
+                    if let folder = model.folder, !model.isPractising {
                         Button("Scan \(folder.lastPathComponent) Again") { Task { await model.scan() } }
                     }
+                }
+                HStack(spacing: 4) {
+                    Text("Just looking?")
+                    Button("Try it on a practice folder") { Task { await model.practice() } }
+                        .buttonStyle(.link)
+                        .help("Opens a made-up messy folder, so none of your own files are touched")
                 }
                 PrivacyNote().padding(.top, 12)
             }
