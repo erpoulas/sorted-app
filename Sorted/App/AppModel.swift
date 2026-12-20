@@ -109,7 +109,7 @@ final class AppModel {
         do {
             let found = try await task.value
             marked = Set(found.junk.map(\.id))
-            for group in found.duplicates where !group.files[0].linksToNearbyFiles {
+            for group in found.duplicates + found.duplicateFolders where !group.files[0].linksToNearbyFiles {
                 marked.formUnion(group.files.filter { $0.id != group.keeper && isLoose($0) }.map(\.id))
             }
             result = found
@@ -161,6 +161,7 @@ final class AppModel {
     // MARK: Review
 
     var duplicates: [DuplicateGroup] { result?.duplicates ?? [] }
+    var duplicateFolders: [DuplicateGroup] { result?.duplicateFolders ?? [] }
 
     var bigFiles: [FileItem] {
         let threshold = Int64(max(1, bigFileMB)) * 1_000_000
@@ -171,7 +172,7 @@ final class AppModel {
     var hasLinkedProjects: Bool { (result?.files ?? []).contains(where: \.linksToNearbyFiles) }
 
     /// Ticked items that the Clean tab shows. Apply never trashes anything that isn't listed there.
-    var cleanSelection: [FileItem] { selected(duplicates.flatMap(\.files) + (result?.junk ?? []) + bigFiles) }
+    var cleanSelection: [FileItem] { selected((duplicateFolders + duplicates).flatMap(\.files) + (result?.junk ?? []) + bigFiles) }
 
     private func selected(_ items: [FileItem]) -> [FileItem] {
         var seen: Set<FileItem.ID> = []
@@ -188,7 +189,7 @@ final class AppModel {
         guard let folder, let result, !isBusy else { return }
         let trashing = Set(items.map(\.id))
         var keepers: [FileItem.ID: FileItem] = [:]
-        for group in result.duplicates {
+        for group in result.duplicates + result.duplicateFolders {
             let staying = group.files.filter { !trashing.contains($0.id) }
             guard let keeper = staying.first(where: { $0.id == group.keeper }) ?? staying.first else { continue }
             for file in group.files where file.id != keeper.id { keepers[file.id] = keeper }
@@ -235,7 +236,7 @@ final class AppModel {
     private func removeFromResult(_ ids: Set<FileItem.ID>) {
         guard var updated = result else { return }
         // Files inside a folder that moved are gone from their old place too.
-        let movedFolders = updated.folders.filter { ids.contains($0.id) }.map { $0.id + "/" }
+        let movedFolders = (updated.folders + updated.duplicateFolders.flatMap(\.files)).filter { ids.contains($0.id) }.map { $0.id + "/" }
         func isGone(_ file: FileItem) -> Bool {
             ids.contains(file.id) || movedFolders.contains { file.id.hasPrefix($0) }
         }
@@ -243,13 +244,16 @@ final class AppModel {
         updated.folders.removeAll(where: isGone)
         updated.files.removeAll(where: isGone)
         updated.junk.removeAll(where: isGone)
-        updated.duplicates = updated.duplicates.compactMap { group in
+        updated.codeFolders.removeAll(where: isGone)
+        func stillDuplicated(_ group: DuplicateGroup) -> DuplicateGroup? {
             var group = group
             group.files.removeAll(where: isGone)
             guard group.files.count > 1 else { return nil }
             if !group.files.contains(where: { $0.id == group.keeper }) { group.keeper = group.files[0].id }
             return group
         }
+        updated.duplicates = updated.duplicates.compactMap(stillDuplicated)
+        updated.duplicateFolders = updated.duplicateFolders.compactMap(stillDuplicated)
         result = updated
     }
 

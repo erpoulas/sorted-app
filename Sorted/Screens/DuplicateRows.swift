@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// A set of identical files: which copy stays, which go, and why.
+/// A set of identical files or folders: which copy stays, which go, and why.
 struct DuplicateRows: View {
     let model: AppModel
     let group: DuplicateGroup
 
     var body: some View {
         HStack {
-            Text("\(group.files.count) copies of the same file").fontWeight(.medium)
+            Text("\(group.files.count) copies of the same \(group.files[0].isFolder ? "folder" : "file")").fontWeight(.medium)
             if group.files.allSatisfy({ model.marked.contains($0.id) }) {
                 Label("No copy will be left", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }

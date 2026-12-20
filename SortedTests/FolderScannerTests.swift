@@ -38,7 +38,7 @@ struct FolderScannerTests {
         try folder.add("website/page.html")
         let result = try folder.scan()
         #expect(result.files.isEmpty && result.folders.isEmpty)
-        #expect(result.skippedFolders.count == 1)
+        #expect(names(result.codeFolders) == ["website"])
     }
 
     @Test(arguments: ["scene.blend", "scene.blend1", "movie.prproj", "intro.aep", "poster.indd"])

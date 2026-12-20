@@ -27,7 +27,8 @@ enum MovableFolders {
                 let images = files.filter { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
                 folders.append(FileItem(
                     url: url, size: FolderScanner.folderSize(url), type: "Folder", created: values.creationDate,
-                    modified: values.contentModificationDate, isFolder: true, isMostlyImages: images.count * 2 > files.count))
+                    modified: values.contentModificationDate, isFolder: true, isMostlyImages: images.count * 2 > files.count,
+                    hasCode: files.contains(where: CodeFolders.isCodeFile)))
             }
         }
         return folders

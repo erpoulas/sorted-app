@@ -40,7 +40,7 @@ struct SortView: View {
         return ContentUnavailableView {
             Label("Sort \(files.count.formatted()) loose files and folders", systemImage: "folder.badge.gearshape")
         } description: {
-            Text("Apple Intelligence reads each one, then suggests where it goes and what to call it. Folders move as one piece. Code repositories, game projects and video or 3D projects stay where they are.")
+            Text("Apple Intelligence reads each one, then suggests where it goes and what to call it. Folders move as one piece. Code files are never renamed, and code repositories, games and video or 3D projects stay where they are.")
         } actions: {
             VStack(spacing: 16) {
                 PrivacyNote()

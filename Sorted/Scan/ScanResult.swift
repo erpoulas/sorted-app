@@ -8,6 +8,7 @@ struct FileItem: Identifiable, Hashable, Sendable {
     let modified: Date?
     var isFolder = false
     var isMostlyImages = false  // folders only
+    var hasCode = false  // a code file, or a folder with code in it
 
     var id: String { url.path }
 
@@ -31,9 +32,11 @@ struct DuplicateGroup: Identifiable, Sendable {
 struct ScanResult: Sendable {
     var files: [FileItem] = []  // everything except junk, largest first
     var duplicates: [DuplicateGroup] = []
+    var duplicateFolders: [DuplicateGroup] = []
+    var codeFolders: [FileItem] = []  // left as they are inside
     var junk: [FileItem] = []
     var folders: [FileItem] = []  // safe to move as one piece
-    var skippedFolders: [String] = []  // projects, packages and unreadable folders
+    var skippedFolders: [String] = []  // packages and unreadable folders
     var unreadableFiles = 0
 }
 

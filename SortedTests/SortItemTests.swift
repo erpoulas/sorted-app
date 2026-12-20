@@ -45,4 +45,12 @@ struct SortItemTests {
         folder.usesNewName = true
         #expect(folder.finalName == "Camping Photos")
     }
+
+    @Test func codeIsNeverRenamed() {
+        var file = item("hw4.py", suggesting: "Vowel Counter").file
+        file.hasCode = true
+        let profile = FileProfile(
+            summary: "", category: "", subcategory: nil, suggestedName: "Vowel Counter", detectedDate: nil, isClear: true, confidence: 1)
+        #expect(SortItem(file: file, profile: profile, destination: "School").suggestedName == nil)
+    }
 }

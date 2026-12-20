@@ -16,7 +16,7 @@ enum FileMover {
                 outcome.problems.append("\(name): changed since the scan, left alone")
                 continue
             }
-            if let keeper = keepers[item.id], !isUnchanged(keeper) {
+            if let keeper = keepers[item.id], !isUnchanged(keeper) || !isStillCopy(item, of: keeper) {
                 outcome.problems.append("\(name): the copy to keep is missing or changed, left alone")
                 continue
             }
@@ -84,6 +84,13 @@ enum FileMover {
             }
         }
         return outcome
+    }
+
+    /// A folder may have gained or lost files since the scan, so compare the two again.
+    private static func isStillCopy(_ item: FileItem, of keeper: FileItem) -> Bool {
+        guard item.isFolder else { return true }
+        guard let listing = FolderContents.listing(of: item.url) else { return false }
+        return listing == FolderContents.listing(of: keeper.url)
     }
 
     private static func isInside(_ url: URL, _ root: URL) -> Bool {

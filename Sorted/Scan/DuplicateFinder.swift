@@ -6,8 +6,13 @@ enum DuplicateFinder {
     static func findDuplicates(
         in result: inout ScanResult, root: URL, progress: (ScanProgress) -> Void
     ) throws {
+        // Files inside a copied folder go or stay with that folder, so they aren't listed one by one.
+        let copiedFolders = DuplicateFolderFinder.extraCopies(in: result.duplicateFolders).map { $0.id + "/" }
+        let candidates = result.files.filter { file in
+            file.size > 0 && !copiedFolders.contains { file.id.hasPrefix($0) }
+        }
         // Only files sharing a size can be identical, so only those get hashed.
-        let sameSize = Dictionary(grouping: result.files.filter { $0.size > 0 }, by: \.size)
+        let sameSize = Dictionary(grouping: candidates, by: \.size)
             .values.filter { $0.count > 1 }.flatMap { $0 }
         let totalBytes = max(1, sameSize.reduce(0) { $0 + $1.size })
         var doneBytes: Int64 = 0
@@ -28,13 +33,16 @@ enum DuplicateFinder {
         }
 
         result.duplicates = byHash.filter { $0.value.count > 1 }
-            .map { hash, files in
-                let ranked = files.sorted { keeperRank($0.url, root: root) < keeperRank($1.url, root: root) }
-                return DuplicateGroup(
-                    id: hash, files: ranked, keeper: ranked[0].id,
-                    keeperReason: reason(toKeep: ranked[0].url, over: ranked.dropFirst().map(\.url), root: root))
-            }
+            .map { group(id: $0, $1, root: root) }
             .sorted { $0.files[0].size * Int64($0.files.count - 1) > $1.files[0].size * Int64($1.files.count - 1) }
+    }
+
+    /// Puts the copy to keep first. Works for files and for whole folders.
+    static func group(id: String, _ copies: [FileItem], root: URL) -> DuplicateGroup {
+        let ranked = copies.sorted { keeperRank($0.url, root: root) < keeperRank($1.url, root: root) }
+        return DuplicateGroup(
+            id: id, files: ranked, keeper: ranked[0].id,
+            keeperReason: reason(toKeep: ranked[0].url, over: ranked.dropFirst().map(\.url), root: root))
     }
 
     static func sha256(of url: URL) throws -> String {

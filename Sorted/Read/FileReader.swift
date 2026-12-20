@@ -44,7 +44,11 @@ enum FileReader {
         let samples = documents.prefix(3).map { url in
             "\(url.lastPathComponent): " + read(url).text.split(separator: " ").prefix(300).joined(separator: " ")
         }
-        return Content(text: "Files inside: " + names.joined(separator: ", ") + "\n" + samples.joined(separator: "\n"))
+        // Camera names like DSC_0101 say nothing, so let the AI look at the first picture too.
+        let firstPicture = files.first { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) == true }
+        return Content(
+            text: "Files inside: " + names.joined(separator: ", ") + "\n" + samples.joined(separator: "\n"),
+            image: firstPicture.flatMap(thumbnail))
     }
 
     /// The text of the first 8 slides, or of a spreadsheet's cells.

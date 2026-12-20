@@ -18,7 +18,8 @@ struct SortItem: Identifiable {
         self.file = file
         self.profile = profile
         self.destination = destination
-        suggestedName = profile.flatMap { Self.suggestion($0.suggestedName, for: file) }
+        // Renaming code can break the files that refer to it.
+        suggestedName = file.hasCode ? nil : profile.flatMap { Self.suggestion($0.suggestedName, for: file) }
         newName = suggestedName ?? ""
     }
 

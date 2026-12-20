@@ -5,9 +5,11 @@ enum FolderScanner {
     static func scan(root: URL, progress: @Sendable (ScanProgress) -> Void) throws -> ScanResult {
         var result = try listFiles(root: root, progress: progress)
         result.files.sort { $0.size > $1.size }
-        try DuplicateFinder.findDuplicates(in: &result, root: root, progress: progress)
         progress(ScanProgress(label: "Looking at folders…"))
         result.folders = try MovableFolders.find(root: root)
+        let folders = Dictionary((result.folders + result.codeFolders).map { ($0.id, $0) }) { first, _ in first }
+        result.duplicateFolders = try DuplicateFolderFinder.find(among: Array(folders.values), root: root)
+        try DuplicateFinder.findDuplicates(in: &result, root: root, progress: progress)
         return result
     }
 
@@ -24,9 +26,16 @@ enum FolderScanner {
         while let folder = pending.popLast() {
             try Task.checkCancellation()
             guard let children = try? FileManager.default.contentsOfDirectory(
-                at: folder, includingPropertiesForKeys: Array(keys)), !isProject(children, isLooseLocation: MovableFolders.looseLocations(root: root).contains { $0.path == folder.path })
+                at: folder, includingPropertiesForKeys: Array(keys))
             else {
                 result.skippedFolders.append(folder.path)
+                continue
+            }
+            let isLooseLocation = MovableFolders.looseLocations(root: root).contains { $0.path == folder.path }
+            if CodeFolders.isCodeFolder(containing: children, isLooseLocation: isLooseLocation) {
+                if let values = try? folder.resourceValues(forKeys: keys) {
+                    result.codeFolders.append(item(folder, values, isFolder: true, hasCode: true))
+                }
                 continue
             }
             for url in children {
@@ -55,25 +64,15 @@ enum FolderScanner {
         return result
     }
 
-    private static func item(_ url: URL, _ values: URLResourceValues, isFolder: Bool) -> FileItem {
+    private static func item(_ url: URL, _ values: URLResourceValues, isFolder: Bool, hasCode: Bool = false) -> FileItem {
         FileItem(
             url: url,
             size: isFolder ? folderSize(url) : Int64(values.fileSize ?? 0),
-            type: values.contentType?.localizedDescription ?? url.pathExtension.uppercased(),
+            type: isFolder ? "Folder" : values.contentType?.localizedDescription ?? url.pathExtension.uppercased(),
             created: values.creationDate,
             modified: values.contentModificationDate,
-            isFolder: isFolder)
-    }
-
-    /// Files in a project only work as a set, even when some are identical, so skip the whole folder.
-    private static func isProject(_ children: [URL], isLooseLocation: Bool) -> Bool {
-        let names = Set(children.map { $0.lastPathComponent.lowercased() })
-        let extensions = Set(children.map { $0.pathExtension.lowercased() })
-        if !names.isDisjoint(with: [".git", "node_modules"]) || extensions.contains("xcodeproj") { return true }
-        // One stray file like index.html shouldn't rule out everything in the chosen folder or Downloads.
-        if isLooseLocation { return false }
-        return !names.isDisjoint(with: ["projectsettings", "package.json", "index.html", "project.godot"])  // Unity, web, Godot
-            || !extensions.isDisjoint(with: ["sln", "uproject"])  // Visual Studio, Unreal
+            isFolder: isFolder,
+            hasCode: hasCode || (!isFolder && CodeFolders.isCodeFile(url)))
     }
 
     static func isJunk(_ fileName: String, isFolder: Bool) -> Bool {

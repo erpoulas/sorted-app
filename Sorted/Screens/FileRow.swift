@@ -14,12 +14,19 @@ struct FileRow: View {
                 .font(.title3)
                 .foregroundStyle(isGoingToTrash ? .red : .green)
             VStack(alignment: .leading, spacing: 1) {
-                Text(file.url.lastPathComponent)
-                    .strikethrough(isGoingToTrash)
-                    .foregroundStyle(isGoingToTrash ? .secondary : .primary)
-                Text([reason, location].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    if file.isFolder { Image(systemName: "folder.fill") }
+                    Text(file.url.lastPathComponent)
+                }
+                .strikethrough(isGoingToTrash)
+                .foregroundStyle(isGoingToTrash ? .secondary : .primary)
+                HStack(spacing: 4) {
+                    Image(systemName: "folder")
+                    Text(location)
+                    if let reason { Text("· \(reason)") }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             .lineLimit(1)
             .truncationMode(.middle)
@@ -39,10 +46,10 @@ struct FileRow: View {
         .help(file.url.path)
     }
 
-    /// Nil for files right inside the chosen folder.
-    private var location: String? {
-        let parent = file.url.deletingLastPathComponent().path
-        guard let root = model.folder?.path, parent != root else { return nil }
-        return "in " + parent.dropFirst(root.count + 1)
+    /// The folder it is in, starting from the chosen one: "Downloads/School".
+    private var location: String {
+        let parent = file.url.deletingLastPathComponent()
+        guard let root = model.folder else { return parent.lastPathComponent }
+        return root.lastPathComponent + parent.path.dropFirst(root.path.count)
     }
 }

@@ -7,14 +7,14 @@ struct CleanView: View {
     @State private var selected: FileItem.ID?
 
     private var selectedFile: FileItem? {
-        (result.files + result.junk).first { $0.id == selected }
+        (result.files + result.junk + result.duplicateFolders.flatMap(\.files)).first { $0.id == selected }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             HSplitView {
                 list.frame(minWidth: 440, maxWidth: .infinity)
-                FilePreviewPane(file: selectedFile).frame(minWidth: 220, idealWidth: 300, maxWidth: 460, maxHeight: .infinity)
+                FilePreviewPane(file: selectedFile, root: model.folder).frame(minWidth: 220, idealWidth: 300, maxWidth: 460, maxHeight: .infinity)
             }
             Divider()
             CleanUpBar(model: model, items: model.cleanSelection)
@@ -23,6 +23,13 @@ struct CleanView: View {
 
     private var list: some View {
         List(selection: $selected) {
+            if !model.duplicateFolders.isEmpty {
+                Section {
+                    ForEach(model.duplicateFolders) { DuplicateRows(model: model, group: $0) }
+                } header: {
+                    header("Copied folders", about: "Every file inside is exactly the same, so one folder is enough.")
+                }
+            }
             Section {
                 ForEach(model.duplicates) { DuplicateRows(model: model, group: $0) }
                 if model.duplicates.isEmpty { Text("None found").foregroundStyle(.secondary) }
@@ -47,14 +54,19 @@ struct CleanView: View {
                     Stepper("MB", value: $model.bigFileMB, in: 1...1_000_000, step: 50)
                 }
             }
-            if !result.skippedFolders.isEmpty || result.unreadableFiles > 0 { leftAlone }
+            if !result.skippedFolders.isEmpty || !result.codeFolders.isEmpty || result.unreadableFiles > 0 { leftAlone }
         }
     }
 
     private var leftAlone: some View {
         Section("Left alone") {
             if result.unreadableFiles > 0 { Text("\(result.unreadableFiles) files couldn't be read") }
-            DisclosureGroup("\(result.skippedFolders.count) project, package or unreadable folders") {
+            if !result.codeFolders.isEmpty {
+                DisclosureGroup("\(result.codeFolders.count) code folders. Nothing inside them is ever changed.") {
+                    ForEach(result.codeFolders) { Text($0.url.path).foregroundStyle(.secondary) }
+                }
+            }
+            DisclosureGroup("\(result.skippedFolders.count) app packages or unreadable folders") {
                 ForEach(result.skippedFolders, id: \.self) { Text($0).foregroundStyle(.secondary) }
             }
         }
