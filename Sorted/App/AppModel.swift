@@ -13,6 +13,7 @@ final class AppModel {
     let sort = SortModel()
     private(set) var canUndo = FileRestorer.canUndo
     var marked: Set<FileItem.ID> = []
+    private(set) var documentCopies: Set<FileItem.ID> = []  // copies that are documents, or folders with some inside
     var bigFileMB = 100
     var message: String?
 
@@ -108,6 +109,7 @@ final class AppModel {
         }
         do {
             let found = try await task.value
+            documentCopies = Set((found.duplicates + found.duplicateFolders).flatMap(\.files).filter(Documents.isPart).map(\.id))
             marked = Set(suggestedTrash(in: found).map(\.id))
             result = found
             step = .cleanUp

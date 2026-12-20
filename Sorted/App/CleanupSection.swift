@@ -52,3 +52,33 @@ extension AppModel {
         return (folders + outsideThoseFolders).reduce(0) { $0 + $1.size }
     }
 }
+
+// MARK: Whole sections
+
+extension AppModel {
+    func keepAll(in section: CleanupSection) { setMarked(items(in: section), false) }
+
+    /// Marks every extra exact copy Trash and leaves the best one. Documents wait for a person to choose.
+    func trashExtras(in section: CleanupSection) {
+        let groups = exactCopies(in: section)
+        setMarked(groups.flatMap { group in group.files.filter { $0.id == group.keeper } }, false)
+        setMarked(extrasToTrash(in: section), true)
+    }
+
+    func canTrashExtras(in section: CleanupSection) -> Bool {
+        extrasToTrash(in: section).contains { !marked.contains($0.id) }
+    }
+
+    private func extrasToTrash(in section: CleanupSection) -> [FileItem] {
+        DuplicateFolderFinder.extraCopies(in: exactCopies(in: section))
+            .filter { !documentCopies.contains($0.id) && !$0.linksToNearbyFiles }
+    }
+
+    private func exactCopies(in section: CleanupSection) -> [DuplicateGroup] {
+        switch section {
+        case .copiedFolders: duplicateFolders
+        case .copies: duplicates
+        default: []
+        }
+    }
+}

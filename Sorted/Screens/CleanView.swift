@@ -44,7 +44,7 @@ struct CleanView: View {
                 Section {
                     ForEach(model.duplicateFolders) { copies($0, of: "folder") }
                 } header: {
-                    header(.copiedFolders, about: "Every file inside is exactly the same, so one folder is enough.")
+                    header(.copiedFolders, about: "Exactly the same inside, so one is enough.")
                 }
             }
             if !model.similarFolders.isEmpty { similarFolders }
@@ -52,7 +52,7 @@ struct CleanView: View {
                 ForEach(model.duplicates) { copies($0, of: "file") }
                 if model.duplicates.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
-                header(.copies, about: "These files are exactly the same inside, so one of each is enough.")
+                header(.copies, about: "Exactly the same inside, so one is enough.")
             }
             if !model.versions.isEmpty { versions }
             if !model.installers.isEmpty { installers }
@@ -60,14 +60,14 @@ struct CleanView: View {
                 ForEach(result.junk) { FileRow(model: model, file: $0, note: "Not needed on a Mac").tag($0.id) }
                 if result.junk.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
-                header(.junk, about: "Bits that Windows leaves behind. Never your documents.")
+                header(.junk, about: "Left behind by Windows. Never documents.")
             }
             Section {
                 ForEach(model.bigFiles) { FileRow(model: model, file: $0, note: nil).tag($0.id) }
                 if model.bigFiles.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
                 HStack {
-                    header(.bigFiles, about: "We won't pick any of these for you. Check if you still need them.")
+                    header(.bigFiles, about: "Do you still need these? You choose.")
                     Spacer()
                     Text("Over")
                     TextField("Size in MB", value: $model.bigFileMB, format: .number).labelsHidden().frame(width: 56)
@@ -93,7 +93,7 @@ struct CleanView: View {
                 }
             }
         } header: {
-            header(.oldVersions, about: "These look like drafts of the same thing. You choose which ones to trash.")
+            header(.oldVersions, about: "Drafts of the same thing. You choose.")
         }
     }
 
@@ -106,7 +106,7 @@ struct CleanView: View {
                     .tag(installer.id)
             }
         } header: {
-            header(.installers, about: "Once an app is installed, you don't need the file it came in.")
+            header(.installers, about: "Not needed once the app is installed.")
         }
     }
 
@@ -125,7 +125,7 @@ struct CleanView: View {
                 }
             }
         } header: {
-            header(.similarFolders, about: "Click a folder to see what's different in it. You choose which ones to trash.")
+            header(.similarFolders, about: "Click one to see what's different. You choose.")
         }
     }
 
@@ -138,7 +138,6 @@ struct CleanView: View {
     private func lastChanged(_ file: FileItem) -> String? {
         file.modified.map { "last changed \($0.formatted(date: .abbreviated, time: .omitted))" }
     }
-
 
     private var leftAlone: some View {
         Section("Left alone") {
@@ -157,11 +156,7 @@ struct CleanView: View {
     }
 
     private func header(_ section: CleanupSection, about: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(section.rawValue).font(.headline).foregroundStyle(.primary)
-            Text(about).font(.callout).fontWeight(.regular)
-        }
-        .padding(.vertical, 4)
-        .id(section)  // where the overview's buttons jump to
+        CleanupSectionHeader(model: model, section: section, about: about)
+            .id(section)  // where the overview's buttons jump to
     }
 }
