@@ -5,6 +5,8 @@ struct SortView: View {
     let model: AppModel
     let sort: SortModel
     @State private var isEditingClasses = false
+    @State private var isNamingFolder = false
+    @State private var newFolderName = ""
     @State private var preview: URL?
     @AppStorage(Courses.isStudentKey) private var isStudent = false
 
@@ -32,6 +34,16 @@ struct SortView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .sheet(isPresented: $isEditingClasses) { ClassesView() }
+        .alert("New folder", isPresented: $isNamingFolder) {
+            TextField("Name", text: $newFolderName)
+            Button("Add") {
+                sort.addFolder(newFolderName)
+                newFolderName = ""
+            }
+            Button("Cancel", role: .cancel) { newFolderName = "" }
+        } message: {
+            Text("Then drag files into it. It's only made on your Mac if you put something in it.")
+        }
         .quickLookPreview($preview, in: sort.items.map(\.file.url))
     }
 
@@ -97,10 +109,15 @@ struct SortView: View {
                 }
                 .frame(minWidth: 340)
                 VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("After").font(.headline)
-                        Text("Drag files between folders, or click a folder's name to change it.")
-                            .font(.callout).foregroundStyle(.secondary)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("After").font(.headline)
+                            Text("Drag files between folders, or click a folder's name to change it.")
+                                .font(.callout).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer()
+                        Button("New Folder…", systemImage: "folder.badge.plus") { isNamingFolder = true }
                     }
                     .padding(8)
                     List(sort.folders, id: \.self) { FolderRow(sort: sort, folder: $0) }

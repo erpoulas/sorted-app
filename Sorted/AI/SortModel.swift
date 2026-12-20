@@ -7,9 +7,14 @@ final class SortModel {
     private(set) var items: [SortItem] = []
     private(set) var progress: ScanProgress?
     private(set) var keptImages = false  // images were left out because linked projects may use them
+    private var addedFolders: Set<String> = []  // made by the person, and possibly still empty
     private var task: Task<Void, Never>?
 
-    var folders: [String] { Set(items.map(\.destination)).sorted { $0.localizedStandardCompare($1) == .orderedAscending } }
+    init(items: [SortItem] = []) { self.items = items }
+
+    var folders: [String] {
+        addedFolders.union(items.map(\.destination)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
     var included: [SortItem] { items.filter(\.isIncluded) }
 
     // MARK: Ask the AI
@@ -17,6 +22,7 @@ final class SortModel {
     func start(_ files: [FileItem], keepImages: Bool) {
         guard task == nil else { return }
         items = []
+        addedFolders = []
         progress = ScanProgress(label: "Starting…", fraction: 0)
         task = Task {
             await run(files, keepImages: keepImages)
@@ -32,6 +38,7 @@ final class SortModel {
         task = nil
         progress = nil
         items = []
+        addedFolders = []
     }
 
     private func run(_ files: [FileItem], keepImages: Bool) async {
@@ -92,8 +99,19 @@ final class SortModel {
         for index in items.indices where ids.contains(items[index].id) { items[index].destination = folder }
     }
 
+    func addFolder(_ name: String) {
+        let path = path(named: name)
+        // A Mac sees "Recipes" and "recipes" as the same folder.
+        let isTaken = folders.contains { $0.lowercased() == path.lowercased() }
+        guard !FolderNames.cleanName(name).isEmpty, !isTaken else { return }
+        addedFolders.insert(path)
+    }
+
+    private func path(named name: String) -> String { FolderNames.cleanPath(name.split(separator: "/").map(String.init)) }
+
     func rename(_ folder: String, to name: String) {
-        let path = FolderNames.cleanPath(name.split(separator: "/").map(String.init))
+        let path = path(named: name)
+        if addedFolders.remove(folder) != nil { addedFolders.insert(path) }
         for index in items.indices where items[index].destination == folder { items[index].destination = path }
     }
 
