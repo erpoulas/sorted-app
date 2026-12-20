@@ -54,7 +54,9 @@ enum FolderScanner {
                 guard isFolder || values.isRegularFile == true else { continue }  // symlinks etc.
 
                 // Check junk before hidden: Windows hides files like desktop.ini.
-                if isJunk(url.lastPathComponent, isFolder: isFolder) {
+                if Documents.isOfficeLeftover(url.lastPathComponent, size: values.fileSize ?? 0) {
+                    continue
+                } else if isJunk(url.lastPathComponent, isFolder: isFolder) {
                     result.junk.append(item(url, values, isFolder: isFolder))
                 } else if values.isHidden == true || url.lastPathComponent.hasPrefix(".") {
                     continue
@@ -86,7 +88,6 @@ enum FolderScanner {
         let name = fileName.lowercased()
         if isFolder { return ["$recycle.bin", "system volume information"].contains(name) }
         return ["thumbs.db", "desktop.ini"].contains(name)
-            || name.hasPrefix("~$")
             || ["exe", "msi", "lnk", "url"].contains((name as NSString).pathExtension)
     }
 

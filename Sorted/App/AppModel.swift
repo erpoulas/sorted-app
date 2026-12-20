@@ -108,11 +108,7 @@ final class AppModel {
         }
         do {
             let found = try await task.value
-            marked = Set(found.junk.map(\.id))
-            for group in found.duplicates + found.duplicateFolders where !group.files[0].linksToNearbyFiles {
-                marked.formUnion(group.files.filter { $0.id != group.keeper && isLoose($0) }.map(\.id))
-            }
-            marked.formUnion(found.installers.filter { $0.isInstalled && isLoose($0.file) }.map(\.id))
+            marked = Set(suggestedTrash(in: found).map(\.id))
             result = found
             step = .cleanUp
         } catch is CancellationError {
@@ -121,6 +117,14 @@ final class AppModel {
         }
         scanTask = nil
         progress = nil
+    }
+
+    /// What starts on Trash: things that are safe to lose. Everything else waits for a person to choose.
+    private func suggestedTrash(in found: ScanResult) -> [FileItem] {
+        let copies = (found.duplicates + found.duplicateFolders).filter { !$0.files[0].linksToNearbyFiles }
+        let installers = found.installers.filter(\.isInstalled).map(\.file)
+        let loose = (DuplicateFolderFinder.extraCopies(in: copies) + installers).filter(isLoose)
+        return (found.junk + loose).filter { !Documents.isPart(of: $0) }
     }
 
     /// Not tucked into a subfolder. A subfolder may need its own copy of a file, so those are never pre-ticked.
