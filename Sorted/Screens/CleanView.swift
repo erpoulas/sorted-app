@@ -29,14 +29,22 @@ struct CleanView: View {
     }
 
     private var list: some View {
+        ScrollViewReader { scroller in
+            VStack(spacing: 0) {
+                CleanupOverview(model: model) { section in withAnimation { scroller.scrollTo(section, anchor: .top) } }
+                Divider()
+                sections
+            }
+        }
+    }
+
+    private var sections: some View {
         List(selection: $selected) {
-            Text("Green stays. Red goes to the Trash. Documents always start on Keep, so only you can choose to trash one.")
-                .foregroundStyle(.secondary)
             if !model.duplicateFolders.isEmpty {
                 Section {
                     ForEach(model.duplicateFolders) { copies($0, of: "folder") }
                 } header: {
-                    header("Copied folders", about: "Every file inside is exactly the same, so one folder is enough.")
+                    header(.copiedFolders, about: "Every file inside is exactly the same, so one folder is enough.")
                 }
             }
             if !model.similarFolders.isEmpty { similarFolders }
@@ -44,7 +52,7 @@ struct CleanView: View {
                 ForEach(model.duplicates) { copies($0, of: "file") }
                 if model.duplicates.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
-                header("Copies", about: "These files are exactly the same inside, so one of each is enough.")
+                header(.copies, about: "These files are exactly the same inside, so one of each is enough.")
             }
             if !model.versions.isEmpty { versions }
             if !model.installers.isEmpty { installers }
@@ -52,14 +60,14 @@ struct CleanView: View {
                 ForEach(result.junk) { FileRow(model: model, file: $0, note: "Not needed on a Mac").tag($0.id) }
                 if result.junk.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
-                header("Leftover junk", about: "Bits that Windows leaves behind. Never your documents.")
+                header(.junk, about: "Bits that Windows leaves behind. Never your documents.")
             }
             Section {
                 ForEach(model.bigFiles) { FileRow(model: model, file: $0, note: nil).tag($0.id) }
                 if model.bigFiles.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
                 HStack {
-                    header("Big files", about: "We won't pick any of these for you. Check if you still need them.")
+                    header(.bigFiles, about: "We won't pick any of these for you. Check if you still need them.")
                     Spacer()
                     Text("Over")
                     TextField("Size in MB", value: $model.bigFileMB, format: .number).labelsHidden().frame(width: 56)
@@ -85,7 +93,7 @@ struct CleanView: View {
                 }
             }
         } header: {
-            header("Old versions", about: "These look like drafts of the same thing. You choose which ones to trash.")
+            header(.oldVersions, about: "These look like drafts of the same thing. You choose which ones to trash.")
         }
     }
 
@@ -98,7 +106,7 @@ struct CleanView: View {
                     .tag(installer.id)
             }
         } header: {
-            header("App installers", about: "Once an app is installed, you don't need the file it came in.")
+            header(.installers, about: "Once an app is installed, you don't need the file it came in.")
         }
     }
 
@@ -117,7 +125,7 @@ struct CleanView: View {
                 }
             }
         } header: {
-            header("Similar folders", about: "Click a folder to see what's different in it. You choose which ones to trash.")
+            header(.similarFolders, about: "Click a folder to see what's different in it. You choose which ones to trash.")
         }
     }
 
@@ -148,11 +156,12 @@ struct CleanView: View {
         }
     }
 
-    private func header(_ title: String, about: String) -> some View {
+    private func header(_ section: CleanupSection, about: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(title).font(.headline).foregroundStyle(.primary)
+            Text(section.rawValue).font(.headline).foregroundStyle(.primary)
             Text(about).font(.callout).fontWeight(.regular)
         }
         .padding(.vertical, 4)
+        .id(section)  // where the overview's buttons jump to
     }
 }
