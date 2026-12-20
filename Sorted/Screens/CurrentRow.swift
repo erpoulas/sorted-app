@@ -14,7 +14,7 @@ struct CurrentRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
                     if item.file.isFolder { Image(systemName: "folder.fill") }
-                    Text(item.currentName)
+                    Button(item.currentName) { FileOpener.open(item.file.url) }.buttonStyle(.link).help("Open this file")
                 }
                 Text(item.profile?.summary ?? "The AI couldn't read this one")
                     .font(.caption)

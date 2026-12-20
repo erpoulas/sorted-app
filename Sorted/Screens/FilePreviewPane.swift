@@ -29,7 +29,11 @@ struct FilePreviewPane: View {
             if let modified = file.modified {
                 Text("Last changed \(modified.formatted(date: .abbreviated, time: .omitted))").foregroundStyle(.secondary)
             }
-            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }.padding(.top, 4)
+            HStack {
+                Button("Open") { FileOpener.open(file.url) }
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file.url]) }
+            }
+            .padding(.top, 4)
         }
         .font(.callout)
         .multilineTextAlignment(.center)

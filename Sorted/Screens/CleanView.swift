@@ -68,6 +68,13 @@ struct CleanView: View {
             }
             if !result.skippedFolders.isEmpty || !result.codeFolders.isEmpty || result.unreadableFiles > 0 { leftAlone }
         }
+        .contextMenu(forSelectionType: FileItem.ID.self) { ids in
+            Button("Open") { open(ids) }.disabled(ids.isEmpty)
+        } primaryAction: { open($0) }  // a double-click
+    }
+
+    private func open(_ ids: Set<FileItem.ID>) {
+        for id in ids { FileOpener.open(URL(fileURLWithPath: id)) }
     }
 
     private var versions: some View {
