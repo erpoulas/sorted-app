@@ -20,5 +20,7 @@ final class TemporaryFolder {
 
     func contains(_ path: String) -> Bool { FileManager.default.fileExists(atPath: url.appending(path: path).path) }
 
-    func scan() throws -> ScanResult { try FolderScanner.scan(root: url) { _ in } }
+    func scan(apps: [String] = []) throws -> ScanResult {
+        try FolderScanner.scan(root: url, installedApps: apps) { _ in }
+    }
 }

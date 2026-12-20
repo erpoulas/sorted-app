@@ -112,6 +112,7 @@ final class AppModel {
             for group in found.duplicates + found.duplicateFolders where !group.files[0].linksToNearbyFiles {
                 marked.formUnion(group.files.filter { $0.id != group.keeper && isLoose($0) }.map(\.id))
             }
+            marked.formUnion(found.installers.filter { $0.isInstalled && isLoose($0.file) }.map(\.id))
             result = found
             step = .cleanUp
         } catch is CancellationError {
@@ -162,17 +163,24 @@ final class AppModel {
 
     var duplicates: [DuplicateGroup] { result?.duplicates ?? [] }
     var duplicateFolders: [DuplicateGroup] { result?.duplicateFolders ?? [] }
+    var installers: [Installer] { result?.installers ?? [] }
+    var versions: [VersionGroup] { result?.versions ?? [] }
 
     var bigFiles: [FileItem] {
         let threshold = Int64(max(1, bigFileMB)) * 1_000_000
-        return Array((result?.files ?? []).prefix { $0.size >= threshold })  // already largest first
+        let installers = Set(installers.map(\.id))  // they have their own list
+        return (result?.files ?? []).prefix { $0.size >= threshold }  // already largest first
+            .filter { !installers.contains($0.id) }
     }
 
     /// Pictures stay put by default when a linked project might be using them.
     var hasLinkedProjects: Bool { (result?.files ?? []).contains(where: \.linksToNearbyFiles) }
 
     /// Ticked items that the Clean tab shows. Apply never trashes anything that isn't listed there.
-    var cleanSelection: [FileItem] { selected((duplicateFolders + duplicates).flatMap(\.files) + (result?.junk ?? []) + bigFiles) }
+    var cleanSelection: [FileItem] { 
+        selected((duplicateFolders + duplicates).flatMap(\.files) + versions.flatMap(\.files)
+            + installers.map(\.file) + (result?.junk ?? []) + bigFiles)
+    }
 
     private func selected(_ items: [FileItem]) -> [FileItem] {
         var seen: Set<FileItem.ID> = []
@@ -245,6 +253,11 @@ final class AppModel {
         updated.files.removeAll(where: isGone)
         updated.junk.removeAll(where: isGone)
         updated.codeFolders.removeAll(where: isGone)
+        updated.installers.removeAll { isGone($0.file) }
+        updated.versions = updated.versions.compactMap { group in
+            let left = group.files.filter { !isGone($0) }
+            return left.count > 1 ? VersionGroup(name: group.name, files: left) : nil
+        }
         func stillDuplicated(_ group: DuplicateGroup) -> DuplicateGroup? {
             var group = group
             group.files.removeAll(where: isGone)

@@ -25,17 +25,19 @@ struct CleanView: View {
         List(selection: $selected) {
             if !model.duplicateFolders.isEmpty {
                 Section {
-                    ForEach(model.duplicateFolders) { DuplicateRows(model: model, group: $0) }
+                    ForEach(model.duplicateFolders) { copies($0, of: "folder") }
                 } header: {
                     header("Copied folders", about: "Every file inside is exactly the same, so one folder is enough.")
                 }
             }
             Section {
-                ForEach(model.duplicates) { DuplicateRows(model: model, group: $0) }
+                ForEach(model.duplicates) { copies($0, of: "file") }
                 if model.duplicates.isEmpty { Text("None found").foregroundStyle(.secondary) }
             } header: {
                 header("Copies", about: "These files are exactly the same inside, so one of each is enough.")
             }
+            if !model.versions.isEmpty { versions }
+            if !model.installers.isEmpty { installers }
             Section {
                 ForEach(result.junk) { FileRow(model: model, file: $0, reason: "Not needed on a Mac").tag($0.id) }
                 if result.junk.isEmpty { Text("None found").foregroundStyle(.secondary) }
@@ -55,6 +57,38 @@ struct CleanView: View {
                 }
             }
             if !result.skippedFolders.isEmpty || !result.codeFolders.isEmpty || result.unreadableFiles > 0 { leftAlone }
+        }
+    }
+
+    private var versions: some View {
+        Section {
+            ForEach(model.versions) { group in
+                FileGroupRows(model: model, title: "\(group.files.count) versions of \(group.name)", files: group.files) { file in
+                    file.id == group.files.first?.id ? "Newest" : "Older version"
+                }
+            }
+        } header: {
+            header("Old versions", about: "These look like drafts of the same thing. You choose which ones to trash.")
+        }
+    }
+
+    private var installers: some View {
+        Section {
+            ForEach(model.installers) { installer in
+                FileRow(
+                    model: model, file: installer.file,
+                    reason: installer.isInstalled ? "You already have this app" : "Can't find this app on your Mac")
+                    .tag(installer.id)
+            }
+        } header: {
+            header("App installers", about: "Once an app is installed, you don't need the file it came in.")
+        }
+    }
+
+    private func copies(_ group: DuplicateGroup, of kind: String) -> some View {
+        FileGroupRows(model: model, title: "\(group.files.count) copies of the same \(kind)", files: group.files) { file in
+            if file.id == group.keeper { return group.keeperReason }
+            return model.isLoose(file) ? "Extra copy" : "Extra copy, but its folder may need it"
         }
     }
 

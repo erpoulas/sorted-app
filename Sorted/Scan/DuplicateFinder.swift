@@ -83,22 +83,26 @@ enum DuplicateFinder {
         return (penalty, relative.count, url.path)
     }
 
-    private static func isGeneric(_ url: URL) -> Bool {
-        isNamedAsCopy(url) || hasName(url, matching: [
+    private static func isGeneric(_ url: URL) -> Bool { isNamedAsCopy(url) || isGeneric(named: stem(url)) }
+
+    /// A name that says nothing about the file, like "download" or "IMG_2093".
+    static func isGeneric(named name: String) -> Bool {
+        matches(name, [
             #"^(untitled|unnamed|new|document|doc|image|img|dsc|scan|download|file|temp|tmp)[ _-]?\d*$"#,
             #"^[\d _-]+$"#,
         ])
     }
 
     private static func isNamedAsCopy(_ url: URL) -> Bool {
-        hasName(url, matching: [
+        matches(stem(url), [
             #"(^|[ _-])copy( ?\(?\d+\)?)?$"#,  // "Report - Copy (2)"
             #"\(\d+\)$"#,  // "Report (1)"
         ])
     }
 
-    private static func hasName(_ url: URL, matching patterns: [String]) -> Bool {
-        let name = url.deletingPathExtension().lastPathComponent
-        return patterns.contains { name.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }
+    private static func stem(_ url: URL) -> String { url.deletingPathExtension().lastPathComponent }
+
+    private static func matches(_ name: String, _ patterns: [String]) -> Bool {
+        patterns.contains { name.range(of: $0, options: [.regularExpression, .caseInsensitive]) != nil }
     }
 }

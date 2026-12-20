@@ -2,7 +2,9 @@ import Foundation
 
 /// Read-only: nothing in here changes the disk. Call it off the main thread.
 enum FolderScanner {
-    static func scan(root: URL, progress: @Sendable (ScanProgress) -> Void) throws -> ScanResult {
+    static func scan(
+        root: URL, installedApps: [String] = InstallerFinder.installedApps(), progress: @Sendable (ScanProgress) -> Void
+    ) throws -> ScanResult {
         var result = try listFiles(root: root, progress: progress)
         result.files.sort { $0.size > $1.size }
         progress(ScanProgress(label: "Looking at folders…"))
@@ -10,6 +12,8 @@ enum FolderScanner {
         let folders = Dictionary((result.folders + result.codeFolders).map { ($0.id, $0) }) { first, _ in first }
         result.duplicateFolders = try DuplicateFolderFinder.find(among: Array(folders.values), root: root)
         try DuplicateFinder.findDuplicates(in: &result, root: root, progress: progress)
+        result.installers = InstallerFinder.find(among: result.files, apps: installedApps)
+        result.versions = VersionFinder.find(among: result.files, duplicates: result.duplicates)
         return result
     }
 
