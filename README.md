@@ -10,6 +10,10 @@ Most AI tools that could help want you to upload your files first. Those files c
 
 ![The Clean up step, with copies marked Trash and the best one marked Keep](docs/clean-up.png)
 
+## Why I made it
+
+I got a new laptop and had to go through all my old files. There were so many copies, and names that told me nothing, that I built an app to help me sort through them.
+
 ## How it works
 
 1. **Choose a folder.** Pick one, drag one in, or try the practice folder that comes with the app.
