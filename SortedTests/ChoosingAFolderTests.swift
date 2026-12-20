@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Sorted
 
-/// The ways to start besides the Choose button.
+/// The ways to start besides the Choose button: practising, and dragging a folder in.
 @MainActor
 struct ChoosingAFolderTests {
     private let folder: TemporaryFolder
@@ -30,5 +30,22 @@ struct ChoosingAFolderTests {
         #expect(model.step == .cleanUp)
         #expect(model.isPractising)
         #expect(model.filledSections.contains(.copiedFolders) && model.filledSections.contains(.copies))
+    }
+
+    @Test func aDroppedFolderIsOpened() {
+        #expect(model.openDropped([folder.url]))
+        #expect(model.folder?.path == folder.url.path)
+        #expect(!model.isPractising)
+    }
+
+    @Test func aDroppedFileIsNot() throws {
+        try folder.add("notes.txt")
+        #expect(!model.openDropped([folder.url.appending(path: "notes.txt")]))
+    }
+
+    @Test func severalFoldersAtOnceAreNot() throws {
+        try folder.add("One/a.txt")
+        try folder.add("Two/b.txt")
+        #expect(!model.openDropped(["One", "Two"].map { folder.url.appending(path: $0) }))
     }
 }

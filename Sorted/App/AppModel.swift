@@ -46,6 +46,17 @@ final class AppModel {
         return true
     }
 
+    /// Opens a folder that was dragged onto the window. False if it was anything else.
+    func openDropped(_ urls: [URL]) -> Bool {
+        guard !isBusy, urls.count == 1, let url = urls.first,
+            let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]),
+            values.isDirectory == true, values.isPackage != true
+        else { return false }
+        remember(url)
+        open(url)
+        return true
+    }
+
     /// Opens and scans a made-up messy folder. The real folder from last time is still remembered.
     func practice() async {
         guard !isBusy else { return }
