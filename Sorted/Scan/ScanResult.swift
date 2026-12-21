@@ -48,3 +48,10 @@ struct ScanProgress: Sendable {
     var label: String
     var fraction: Double?
 }
+
+extension ScanProgress {
+    /// "Comparing folders, 120 of 800", with the bar filled that far.
+    static func counting(_ label: String, _ done: Int, of total: Int) -> ScanProgress {
+        ScanProgress(label: "\(label), \(done) of \(total)", fraction: Double(done) / Double(max(1, total)))
+    }
+}

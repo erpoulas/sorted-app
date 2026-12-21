@@ -29,7 +29,7 @@ struct SimilarFolderSpeedTests {
 
         let clock = ContinuousClock()
         var groups: [SimilarFolderGroup] = []
-        let time = try clock.measure { groups = try SimilarFolderFinder.find(among: folders, hashes: FileHashes()) }
+        let time = try clock.measure { groups = try SimilarFolderFinder.find(among: folders, hashes: FileHashes()) { _ in } }
 
         #expect(!groups.contains { $0.files.contains { $0.url == archive } })
         #expect(time < .seconds(1))

@@ -12,11 +12,11 @@ enum FolderScanner {
         result.folders = try MovableFolders.find(root: root)
         progress(ScanProgress(label: "Comparing folders…"))
         let folders = ComparableFolders.find(in: result, root: root)
-        result.duplicateFolders = try DuplicateFolderFinder.find(among: folders, root: root, hashes: hashes)
+        result.duplicateFolders = try DuplicateFolderFinder.find(among: folders, root: root, hashes: hashes, progress: progress)
         let extraFolders = DuplicateFolderFinder.extraCopies(in: result.duplicateFolders).map { $0.id + "/" }
         result.similarFolders = try SimilarFolderFinder.find(among: folders.filter { folder in
             !extraFolders.contains { (folder.folder.id + "/").hasPrefix($0) }
-        }, hashes: hashes)
+        }, hashes: hashes, progress: progress)
         try DuplicateFinder.findDuplicates(in: &result, root: root, hashes: hashes, progress: progress)
         // Copies that are explained by two similar folders would only be noise one by one.
         result.duplicates.removeAll { group in result.similarFolders.contains { $0.covers(group.files) } }

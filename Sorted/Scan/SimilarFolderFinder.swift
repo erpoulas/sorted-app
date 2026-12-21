@@ -32,9 +32,11 @@ enum SimilarFolderFinder {
         let contents: [String: String]  // what is in each file, as a code that is equal for equal files
     }
 
-    static func find(among folders: [ProjectFiles], hashes: FileHashes) throws -> [SimilarFolderGroup] {
+    static func find(
+        among folders: [ProjectFiles], hashes: FileHashes, progress: (ScanProgress) -> Void
+    ) throws -> [SimilarFolderGroup] {
         let newestFirst = folders.filter { $0.entries.count > 1 }.sorted { ($0.lastChanged, $1.folder.id) > ($1.lastChanged, $0.folder.id) }
-        let projects = try readContents(of: newestFirst, hashes: hashes)
+        let projects = try readContents(of: newestFirst, hashes: hashes, progress: progress)
         // Only folders that share a file are compared, so a big disk doesn't mean comparing everything with everything.
         var holders: [String: [Int]] = [:]
         for (index, project) in projects.enumerated() {
@@ -42,8 +44,10 @@ enum SimilarFolderFinder {
         }
         var used: Set<Int> = []
         var groups: [SimilarFolderGroup] = []
-        for (index, first) in projects.enumerated() where !used.contains(index) {
+        for (index, first) in projects.enumerated() {
             try Task.checkCancellation()
+            progress(.counting("Comparing folders", index + 1, of: projects.count))
+            guard !used.contains(index) else { continue }  // already in a group
             let neighbours = Set(first.contents.values.flatMap { holders[$0] ?? [] }).subtracting(used).filter { $0 > index }
             var group = SimilarFolderGroup(files: [first.folder], comparisons: [:])
             for other in neighbours.sorted() {
@@ -65,14 +69,17 @@ enum SimilarFolderFinder {
     // MARK: Reading
 
     /// Only files that share their size with another file are read, because the rest can't have a match.
-    private static func readContents(of folders: [ProjectFiles], hashes: FileHashes) throws -> [Project] {
+    private static func readContents(
+        of folders: [ProjectFiles], hashes: FileHashes, progress: (ScanProgress) -> Void
+    ) throws -> [Project] {
         var pathsBySize: [Int64: Set<String>] = [:]
         for entry in folders.flatMap(\.entries.values) {
             if let size = entry.size { pathsBySize[size, default: []].insert(entry.url.path) }
         }
         var known: [String: String] = [:]  // a file counts for every folder around it, but is read once
-        return try folders.map { folder in
-            Project(folder: folder.folder, contents: try folder.entries.mapValues { entry in
+        return try folders.enumerated().map { index, folder in
+            progress(.counting("Reading folders", index + 1, of: folders.count))
+            return Project(folder: folder.folder, contents: try folder.entries.mapValues { entry in
                 try Task.checkCancellation()
                 let path = entry.url.path
                 if let content = known[path] { return content }
