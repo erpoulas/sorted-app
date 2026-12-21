@@ -49,6 +49,8 @@ enum SimilarFolderFinder {
             for other in neighbours.sorted() {
                 let project = projects[other]
                 guard !group.files.contains(where: { isOneInsideTheOther($0, project.folder) }) else { continue }
+                // Counting files is quick, so folders of very different sizes are ruled out before the slow comparison.
+                guard haveCloseSizes(project, first) else { continue }
                 let comparison = compare(project.contents, with: first)
                 guard isSimilar(comparison, project, first) else { continue }
                 group.files.append(project.folder)
@@ -133,12 +135,18 @@ enum SimilarFolderFinder {
     /// Folders named like versions of each other, such as "maze" and "maze copy", need less proof.
     private static func isSimilar(_ comparison: FolderComparison, _ one: Project, _ other: Project) -> Bool {
         let (smaller, bigger) = one.contents.count < other.contents.count ? (one, other) : (other, one)
-        guard !comparison.same.isEmpty, bigger.contents.count <= smaller.contents.count * 5,
+        guard !comparison.same.isEmpty, haveCloseSizes(one, other),
             !hasMatchesInOneSubfolder(of: bigger, smaller) else { return false }
         let shared = comparison.same.count + comparison.changed.count
         let smallerCount = shared + min(comparison.onlyHere.count, comparison.onlyInFirst.count)
         let score = (Double(comparison.same.count) + Double(comparison.changed.count) / 2) / Double(smallerCount)
         return score >= (haveSameName(one.folder, other.folder) ? 0.35 : 0.65)
+    }
+
+    /// A folder with more than five times the files of the other one is too different to be a version of it.
+    private static func haveCloseSizes(_ one: Project, _ other: Project) -> Bool {
+        let (smaller, bigger) = one.contents.count < other.contents.count ? (one, other) : (other, one)
+        return bigger.contents.count <= smaller.contents.count * 5
     }
 
     /// Then it's that subfolder that looks like the smaller one, not the whole folder: "hw1" isn't like "AI" just
