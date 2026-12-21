@@ -4,7 +4,7 @@ import Foundation
 /// Finds files with identical contents and picks which copy to keep.
 enum DuplicateFinder {
     static func findDuplicates(
-        in result: inout ScanResult, root: URL, progress: (ScanProgress) -> Void
+        in result: inout ScanResult, root: URL, hashes: FileHashes, progress: (ScanProgress) -> Void
     ) throws {
         // Files inside a copied folder go or stay with that folder, so they aren't listed one by one.
         let copiedFolders = DuplicateFolderFinder.extraCopies(in: result.duplicateFolders).map { $0.id + "/" }
@@ -23,7 +23,7 @@ enum DuplicateFinder {
                 label: "Comparing \(file.url.lastPathComponent)",
                 fraction: Double(doneBytes) / Double(totalBytes)))
             do {
-                byHash[try sha256(of: file.url), default: []].append(file)
+                byHash[try hashes.hash(of: file.url), default: []].append(file)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {

@@ -3,7 +3,8 @@ import Foundation
 /// Read-only: nothing in here changes the disk. Call it off the main thread.
 enum FolderScanner {
     static func scan(
-        root: URL, installedApps: [String] = InstallerFinder.installedApps(), progress: @Sendable (ScanProgress) -> Void
+        root: URL, installedApps: [String] = InstallerFinder.installedApps(), hashes: FileHashes = FileHashes(),
+        progress: @Sendable (ScanProgress) -> Void
     ) throws -> ScanResult {
         var result = try listFiles(root: root, progress: progress)
         result.files.sort { $0.size > $1.size }
@@ -11,12 +12,12 @@ enum FolderScanner {
         result.folders = try MovableFolders.find(root: root)
         progress(ScanProgress(label: "Comparing folders…"))
         let folders = ComparableFolders.find(in: result, root: root)
-        result.duplicateFolders = try DuplicateFolderFinder.find(among: folders, root: root)
+        result.duplicateFolders = try DuplicateFolderFinder.find(among: folders, root: root, hashes: hashes)
         let extraFolders = DuplicateFolderFinder.extraCopies(in: result.duplicateFolders).map { $0.id + "/" }
         result.similarFolders = try SimilarFolderFinder.find(among: folders.filter { folder in
             !extraFolders.contains { (folder.folder.id + "/").hasPrefix($0) }
-        })
-        try DuplicateFinder.findDuplicates(in: &result, root: root, progress: progress)
+        }, hashes: hashes)
+        try DuplicateFinder.findDuplicates(in: &result, root: root, hashes: hashes, progress: progress)
         // Copies that are explained by two similar folders would only be noise one by one.
         result.duplicates.removeAll { group in result.similarFolders.contains { $0.covers(group.files) } }
         result.installers = InstallerFinder.find(among: result.files, apps: installedApps)

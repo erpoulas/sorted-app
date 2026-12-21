@@ -2,7 +2,7 @@ import Foundation
 
 /// Finds whole folders that are exact copies of each other.
 enum DuplicateFolderFinder {
-    static func find(among folders: [ProjectFiles], root: URL) throws -> [DuplicateGroup] {
+    static func find(among folders: [ProjectFiles], root: URL, hashes: FileHashes) throws -> [DuplicateGroup] {
         // Comparing names and sizes is quick, so contents are only read when those already match.
         // Folders with a different number of files can't match either, so most are never listed in full.
         let sameShape = Dictionary(grouping: folders) { [Int64($0.entries.count), $0.entries.values.compactMap(\.size).reduce(0, +)] }
@@ -15,7 +15,7 @@ enum DuplicateFolderFinder {
         var byContents: [String: [FileItem]] = [:]
         for (folder, listing) in lookAlikes {
             try Task.checkCancellation()
-            guard let hash = try? FolderContents.sha256(of: folder.url, listing: listing) else { continue }
+            guard let hash = try? FolderContents.sha256(of: folder.url, listing: listing, hashes: hashes) else { continue }
             byContents[hash, default: []].append(folder)
         }
         let groups = byContents.filter { $0.value.count > 1 }.map { DuplicateFinder.group(id: $0, $1, root: root) }

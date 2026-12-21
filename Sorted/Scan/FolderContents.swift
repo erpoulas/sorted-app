@@ -24,11 +24,11 @@ enum FolderContents {
     }
 
     /// One code that is the same for two folders only if every file inside them is the same.
-    static func sha256(of folder: URL, listing: [String: Int]) throws -> String {
+    static func sha256(of folder: URL, listing: [String: Int], hashes: FileHashes) throws -> String {
         var hasher = SHA256()
         for path in listing.keys.sorted() {
             hasher.update(data: Data("\(path)\0".utf8))
-            hasher.update(data: Data(try DuplicateFinder.sha256(of: folder.appending(path: path)).utf8))
+            hasher.update(data: Data(try hashes.hash(of: folder.appending(path: path)).utf8))
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }

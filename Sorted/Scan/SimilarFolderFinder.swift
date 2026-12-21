@@ -32,9 +32,9 @@ enum SimilarFolderFinder {
         let contents: [String: String]  // what is in each file, as a code that is equal for equal files
     }
 
-    static func find(among folders: [ProjectFiles]) throws -> [SimilarFolderGroup] {
+    static func find(among folders: [ProjectFiles], hashes: FileHashes) throws -> [SimilarFolderGroup] {
         let newestFirst = folders.filter { $0.entries.count > 1 }.sorted { ($0.lastChanged, $1.folder.id) > ($1.lastChanged, $0.folder.id) }
-        let projects = try readContents(of: newestFirst)
+        let projects = try readContents(of: newestFirst, hashes: hashes)
         // Only folders that share a file are compared, so a big disk doesn't mean comparing everything with everything.
         var holders: [String: [Int]] = [:]
         for (index, project) in projects.enumerated() {
@@ -65,7 +65,7 @@ enum SimilarFolderFinder {
     // MARK: Reading
 
     /// Only files that share their size with another file are read, because the rest can't have a match.
-    private static func readContents(of folders: [ProjectFiles]) throws -> [Project] {
+    private static func readContents(of folders: [ProjectFiles], hashes: FileHashes) throws -> [Project] {
         var pathsBySize: [Int64: Set<String>] = [:]
         for entry in folders.flatMap(\.entries.values) {
             if let size = entry.size { pathsBySize[size, default: []].insert(entry.url.path) }
@@ -77,7 +77,7 @@ enum SimilarFolderFinder {
                 let path = entry.url.path
                 if let content = known[path] { return content }
                 let hasMatch = entry.size.map { pathsBySize[$0, default: []].count > 1 } ?? false
-                let content = (hasMatch ? try? DuplicateFinder.sha256(of: entry.url) : nil) ?? "no match: \(path)"
+                let content = (hasMatch ? try? hashes.hash(of: entry.url) : nil) ?? "no match: \(path)"
                 known[path] = content
                 return content
             })
