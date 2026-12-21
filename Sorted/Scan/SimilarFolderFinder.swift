@@ -102,21 +102,29 @@ enum SimilarFolderFinder {
     }
 
     /// "Homework_6_Lastname.ipynb" and "Homework_6_Lee.ipynb" are one file that was renamed and filled in.
-    private static func pairUpRenamedFiles(in comparison: inout FolderComparison) {
-        for path in comparison.onlyHere {
-            let matches = comparison.onlyInFirst.filter { areNamedAlike(path, $0) }
-            guard matches.count == 1, comparison.onlyHere.filter({ areNamedAlike($0, matches[0]) }).count == 1 else { continue }
-            comparison.onlyHere.removeAll { $0 == path }
-            comparison.onlyInFirst.removeAll { $0 == matches[0] }
-            comparison.changed.append(path)
+    /// Files are only paired when each is the one file of its kind on its side, so there's no guessing.
+    static func pairUpRenamedFiles(in comparison: inout FolderComparison) {
+        // Sorting the names into buckets first means each name is looked at once, instead of being checked
+        // against every other name. Two folders of 3,000 files used to take minutes this way.
+        let here = Dictionary(grouping: comparison.onlyHere, by: likeness)
+        let first = Dictionary(grouping: comparison.onlyInFirst, by: likeness)
+        var pairedHere: Set<String> = [], pairedFirst: Set<String> = []
+        for (key, paths) in here {
+            guard key != nil, paths.count == 1, let match = first[key], match.count == 1 else { continue }
+            pairedHere.insert(paths[0])
+            pairedFirst.insert(match[0])
         }
+        comparison.changed += comparison.onlyHere.filter(pairedHere.contains)
+        comparison.onlyHere.removeAll(where: pairedHere.contains)
+        comparison.onlyInFirst.removeAll(where: pairedFirst.contains)
     }
 
-    /// The same type, and names that start the same for at least five letters.
-    private static func areNamedAlike(_ first: String, _ second: String) -> Bool {
-        let (first, second) = (URL(fileURLWithPath: first.lowercased()), URL(fileURLWithPath: second.lowercased()))
-        return first.pathExtension == second.pathExtension
-            && first.lastPathComponent.commonPrefix(with: second.lastPathComponent).count >= 5
+    /// Names are alike when they have the same type and start with the same five letters, capitals aside.
+    /// Alike names get the same answer here. Names shorter than five letters are never alike, so they get nil.
+    private static func likeness(_ path: String) -> String? {
+        let url = URL(fileURLWithPath: path.lowercased())
+        let name = url.lastPathComponent
+        return name.count >= 5 ? url.pathExtension + "/" + name.prefix(5) : nil
     }
 
     // MARK: Deciding
